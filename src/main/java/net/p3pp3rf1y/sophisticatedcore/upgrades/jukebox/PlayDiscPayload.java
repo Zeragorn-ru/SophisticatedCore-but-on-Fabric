@@ -9,7 +9,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.JukeboxSong;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 
 import java.util.UUID;
@@ -31,14 +30,5 @@ public record PlayDiscPayload(boolean blockStorage, UUID storageUuid, Holder<Juk
 	@Override
 	public Type<? extends CustomPacketPayload> type() {
 		return TYPE;
-	}
-
-	public static void handlePayload(PlayDiscPayload payload, ClientPlayNetworking.Context context) {
-		SoundEvent soundEvent = payload.song().value().soundEvent().value();
-		if (payload.blockStorage) {
-			StorageSoundHandler.playStorageSound(soundEvent, payload.storageUuid, payload.pos);
-		} else {
-			StorageSoundHandler.playStorageSound(soundEvent, payload.storageUuid, payload.entityId);
-		}
 	}
 }

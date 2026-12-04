@@ -2,14 +2,16 @@ package net.p3pp3rf1y.sophisticatedcore.client;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
-import net.p3pp3rf1y.sophisticatedcore.init.ModPayloads;
+import net.p3pp3rf1y.sophisticatedcore.client.network.ClientPayloadReceivers;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox.StorageSoundHandler;
 import net.p3pp3rf1y.sophisticatedcore.util.RecipeHelper;
 
 public class SophisticatedCoreFabricClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
-		ModPayloads.registerClientReceivers();
+		ClientPayloadReceivers.registerClientReceivers();
 		ClientEventHandler.register();
+		StorageSoundHandler.register();
 		ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> RecipeHelper.setLevel(level));
 	}
 }

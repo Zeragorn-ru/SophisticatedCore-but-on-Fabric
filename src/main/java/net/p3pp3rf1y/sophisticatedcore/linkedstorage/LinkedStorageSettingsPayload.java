@@ -4,7 +4,6 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
 
@@ -19,9 +18,5 @@ public record LinkedStorageSettingsPayload(UUID groupId, ContainerContents.Setti
 	@Override
 	public Type<? extends CustomPacketPayload> type() {
 		return TYPE;
-	}
-
-	public static void handlePayload(LinkedStorageSettingsPayload payload, ClientPlayNetworking.Context context) {
-		ClientLinkedStorageContents.updateSettings(payload.groupId, payload.settings);
 	}
 }

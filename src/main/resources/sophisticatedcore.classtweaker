@@ -67,3 +67,4 @@ accessible field net/minecraft/world/entity/item/ItemEntity INFINITE_PICKUP_DELA
 accessible field net/minecraft/client/gui/screens/Screen renderables Ljava/util/List;
 accessible method net/minecraft/world/inventory/Slot onSwapCraft (I)V
 accessible method net/minecraft/world/entity/player/Player closeContainer ()V
+accessible field net/minecraft/client/renderer/item/properties/conditional/ConditionalItemModelProperties ID_MAPPER Lnet/minecraft/util/ExtraCodecs$LateBoundIdMapper;

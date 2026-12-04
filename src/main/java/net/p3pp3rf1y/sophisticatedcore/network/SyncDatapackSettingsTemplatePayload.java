@@ -4,7 +4,6 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SettingsContainerMenu;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
@@ -21,15 +20,5 @@ public record SyncDatapackSettingsTemplatePayload(String datapack, String templa
 	@Override
 	public Type<? extends CustomPacketPayload> type() {
 		return TYPE;
-	}
-
-	public static void handlePayload(SyncDatapackSettingsTemplatePayload payload, ClientPlayNetworking.Context context) {
-		if (payload.settingsData == null) {
-			return;
-		}
-		DatapackSettingsTemplateManager.putTemplate(payload.datapack, payload.templateName, payload.settingsData);
-		if (context.player().containerMenu instanceof SettingsContainerMenu<?> settingsContainerMenu) {
-			settingsContainerMenu.refreshTemplateSlots();
-		}
 	}
 }

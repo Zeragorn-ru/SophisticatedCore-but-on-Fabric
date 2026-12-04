@@ -6,7 +6,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SettingsContainerMenu;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
@@ -20,14 +19,5 @@ public record SyncSlotStackPayload(int windowId, int stateId, int slotNumber, It
 	@Override
 	public Type<? extends CustomPacketPayload> type() {
 		return TYPE;
-	}
-
-	public static void handlePayload(SyncSlotStackPayload payload, ClientPlayNetworking.Context context) {
-		Player player = context.player();
-		if (!(player.containerMenu instanceof StorageContainerMenuBase || player.containerMenu instanceof SettingsContainerMenu)
-				|| player.containerMenu.containerId != payload.windowId) {
-			return;
-		}
-		player.containerMenu.setItem(payload.slotNumber, payload.stateId, payload.stack);
 	}
 }

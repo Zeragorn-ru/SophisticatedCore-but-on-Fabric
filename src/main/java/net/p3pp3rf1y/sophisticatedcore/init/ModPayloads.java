@@ -1,6 +1,5 @@
 package net.p3pp3rf1y.sophisticatedcore.init;
 
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -48,28 +47,6 @@ public class ModPayloads {
 				RequestLinkedStorageContentsPayload::handlePayload);
 	}
 
-	/**
-	 * Registers the client-side receivers for clientbound payloads. Call from the client ModInitializer.
-	 */
-	public static void registerClientReceivers() {
-		receive(SyncContainerStacksPayload.TYPE, SyncContainerStacksPayload::handlePayload);
-		receive(SyncSlotStackPayload.TYPE, SyncSlotStackPayload::handlePayload);
-		receive(SyncRecentCraftedResultsPayload.TYPE, SyncRecentCraftedResultsPayload::handlePayload);
-		receive(SyncPlayerSettingsPayload.TYPE, SyncPlayerSettingsPayload::handlePayload);
-		receive(PlayDiscPayload.TYPE, PlayDiscPayload::handlePayload);
-		receive(StopDiscPlaybackPayload.TYPE, StopDiscPlaybackPayload::handlePayload);
-		receive(SyncTemplateSettingsPayload.TYPE, SyncTemplateSettingsPayload::handlePayload);
-		receive(SyncAdditionalSlotInfoPayload.TYPE, SyncAdditionalSlotInfoPayload::handlePayload);
-		receive(SyncEmptySlotIconsPayload.TYPE, SyncEmptySlotIconsPayload::handlePayload);
-		receive(SyncSlotChangeErrorPayload.TYPE, SyncSlotChangeErrorPayload::handlePayload);
-		receive(SyncDatapackSettingsTemplatePayload.TYPE, SyncDatapackSettingsTemplatePayload::handlePayload);
-		receive(EmitConsumableClientParticlesAndSoundsPayload.TYPE, EmitConsumableClientParticlesAndSoundsPayload::handlePayload);
-		receive(SyncBlockHighlightsPayload.TYPE, SyncBlockHighlightsPayload::handlePayload);
-		receive(SyncLinkerCraftingDiagnosticsPayload.TYPE, SyncLinkerCraftingDiagnosticsPayload::handlePayload);
-		receive(LinkedStorageContentsPayload.TYPE, LinkedStorageContentsPayload::handlePayload);
-		receive(LinkedStorageSettingsPayload.TYPE, LinkedStorageSettingsPayload::handlePayload);
-	}
-
 	private static <T extends CustomPacketPayload> void serverbound(CustomPacketPayload.Type<T> type, StreamCodec<? super RegistryFriendlyByteBuf, T> codec,
 			ServerPlayNetworking.PlayPayloadHandler<T> handler) {
 		PayloadTypeRegistry.serverboundPlay().register(type, codec);
@@ -78,9 +55,5 @@ public class ModPayloads {
 
 	private static <T extends CustomPacketPayload> void clientbound(CustomPacketPayload.Type<T> type, StreamCodec<? super RegistryFriendlyByteBuf, T> codec) {
 		PayloadTypeRegistry.clientboundPlay().register(type, codec);
-	}
-
-	private static <T extends CustomPacketPayload> void receive(CustomPacketPayload.Type<T> type, ClientPlayNetworking.PlayPayloadHandler<T> handler) {
-		ClientPlayNetworking.registerGlobalReceiver(type, handler);
 	}
 }

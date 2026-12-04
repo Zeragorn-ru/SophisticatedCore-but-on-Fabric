@@ -5,7 +5,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.blockconverter.IRecentCraftedResultsRefresh;
@@ -19,16 +18,5 @@ public record SyncRecentCraftedResultsPayload(CompoundTag recentResults) impleme
 	@Override
 	public Type<? extends CustomPacketPayload> type() {
 		return TYPE;
-	}
-
-	public static void handlePayload(SyncRecentCraftedResultsPayload payload, ClientPlayNetworking.Context context) {
-		RecentCraftedResultStorage.updateClientRecentResults(payload.recentResults);
-		if (context.player().containerMenu instanceof StorageContainerMenuBase<?> menu) {
-			menu.getOpenContainer().ifPresent(container -> {
-				if (container instanceof IRecentCraftedResultsRefresh refresh) {
-					refresh.refreshRecentResultsFromClientCache();
-				}
-			});
-		}
 	}
 }

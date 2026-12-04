@@ -9,7 +9,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.client.render.ClientStorageContentsTooltipBase;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SortBy;
@@ -61,16 +60,6 @@ public record LinkedStorageContentsPayload(UUID groupId, long revision, Containe
 				manager.resolveVirtualHost(groupId).flatMap(ILinkedStorageVirtualHost::getVirtualCarrierSnapshot).orElseGet(descriptor::virtualCarrier));
 		return new LinkedStorageContentsPayload(groupId, manager.getRevision(groupId), contents.contents().copy(), profile.groupName(),
 				profile.inventorySlots(), profile.upgradeSlots(), profile.columnsTaken(), contents.getSortBy(), hostDescriptor);
-	}
-
-	public static void handlePayload(LinkedStorageContentsPayload payload, ClientPlayNetworking.Context context) {
-		ClientLinkedStorageContents.updateHostDescriptor(payload.groupId, payload.hostDescriptor);
-		ClientLinkedStorageContents.updateContents(payload.groupId, payload.revision, payload.contents, payload.groupName, payload.inventorySlots,
-				payload.upgradeSlots, payload.columnsTaken, payload.sortBy);
-		if (context.player().containerMenu instanceof StorageContainerMenuBase<?> menu) {
-			menu.detectSettingsChangeAndReload();
-		}
-		ClientStorageContentsTooltipBase.refreshContents();
 	}
 
 	private record SnapshotSize(int inventorySlots, int upgradeSlots, int columnsTaken, SortBy sortBy, CompoundTag hostDescriptor) {
