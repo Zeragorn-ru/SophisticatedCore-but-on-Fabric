@@ -2,6 +2,15 @@ package net.p3pp3rf1y.sophisticatedcore.util;
 
 import com.google.common.collect.Lists;
 import com.google.common.util.concurrent.AtomicDouble;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.item.PlayerInventoryStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.CombinedSlottedStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.util.Mth;
@@ -11,15 +20,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.transfer.CombinedResourceHandler;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
-import net.neoforged.neoforge.transfer.access.ItemAccess;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.PlayerInventoryWrapper;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ISlotStackAccessor;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStackKey;
@@ -37,20 +37,32 @@ public class InventoryHelper {
 	private InventoryHelper() {
 	}
 
-	private static final List<Function<Player, ResourceHandler<ItemResource>>> PLAYER_INVENTORY_PROVIDERS = new ArrayList<>();
-	private static final List<Function<Player, ResourceHandler<ItemResource>>> PLAYER_EQUIPMENT_INVENTORY_PROVIDERS = new ArrayList<>();
+	private static final List<Function<Player, SlottedStorage<ItemVariant>>> PLAYER_INVENTORY_PROVIDERS = new ArrayList<>();
+	private static final List<Function<Player, SlottedStorage<ItemVariant>>> PLAYER_EQUIPMENT_INVENTORY_PROVIDERS = new ArrayList<>();
+
+	// TODO(port): NeoForge equipment provider used PlayerInventoryWrapper armor and hand slots. Vanilla Inventory keeps armor at 36-39 and offhand at 40.
+	private static final int FIRST_EQUIPMENT_SLOT = 36;
+	private static final int LAST_EQUIPMENT_SLOT = 40;
 
 	static {
-		registerPlayerInventoryProvider(player -> player.getCapability(Capabilities.Item.ENTITY));
-		registerEquipmentInventoryProvider(
-				player -> new CombinedResourceHandler<>(PlayerInventoryWrapper.of(player).getArmorSlots(), PlayerInventoryWrapper.of(player).getHandSlots()));
+		registerPlayerInventoryProvider(PlayerInventoryStorage::of);
+		registerEquipmentInventoryProvider(player -> new CombinedSlottedStorage<>(equipmentSlots(player)));
 	}
 
-	public static void registerEquipmentInventoryProvider(Function<Player, ResourceHandler<ItemResource>> provider) {
+	private static List<SingleSlotStorage<ItemVariant>> equipmentSlots(Player player) {
+		PlayerInventoryStorage inventory = PlayerInventoryStorage.of(player);
+		List<SingleSlotStorage<ItemVariant>> slots = new ArrayList<>();
+		for (int slot = FIRST_EQUIPMENT_SLOT; slot <= LAST_EQUIPMENT_SLOT && slot < inventory.getSlotCount(); slot++) {
+			slots.add(inventory.getSlot(slot));
+		}
+		return slots;
+	}
+
+	public static void registerEquipmentInventoryProvider(Function<Player, SlottedStorage<ItemVariant>> provider) {
 		PLAYER_EQUIPMENT_INVENTORY_PROVIDERS.add(provider);
 	}
 
-	public static void registerPlayerInventoryProvider(Function<Player, ResourceHandler<ItemResource>> provider) {
+	public static void registerPlayerInventoryProvider(Function<Player, SlottedStorage<ItemVariant>> provider) {
 		PLAYER_INVENTORY_PROVIDERS.add(provider);
 	}
 
@@ -66,10 +78,10 @@ public class InventoryHelper {
 		return Optional.empty();
 	}
 
-	public static boolean hasItem(ResourceHandler<ItemResource> inventory, Predicate<ItemResource> matches) {
+	public static boolean hasItem(SlottedStorage<ItemVariant> inventory, Predicate<ItemVariant> matches) {
 		AtomicBoolean result = new AtomicBoolean(false);
 		iterate(inventory, (slot, resource, amount) -> {
-			if (!resource.isEmpty() && matches.test(resource)) {
+			if (!resource.isBlank() && matches.test(resource)) {
 				result.set(true);
 			}
 		}, result::get);
@@ -86,22 +98,22 @@ public class InventoryHelper {
 		return slots;
 	}
 
-	public static void copyTo(ResourceHandler<ItemResource> from, ResourceHandler<ItemResource> to) {
-		try (var tx = Transaction.openRoot()) {
-			int slots = Math.min(from.size(), to.size());
+	public static void copyTo(SlottedStorage<ItemVariant> from, SlottedStorage<ItemVariant> to) {
+		try (var tx = Transaction.openOuter()) {
+			int slots = Math.min(size(from), size(to));
 			for (int i = 0; i < slots; i++) {
-				ItemStack s = from.getResource(i).toStack(from.getAmountAsInt(i));
+				ItemStack s = resourceAt(from, i).toStack(amountAt(from, i));
 				if (s.isEmpty())
 					continue;
-				to.insert(ItemResource.of(s), s.getCount(), tx);
+				to.insert(ItemVariant.of(s), s.getCount(), tx);
 			}
 			tx.commit();
 		}
 	}
 
-	public static void insertOrDropItem(Player player, ItemStack stack, ResourceHandler<ItemResource> inventory) {
+	public static void insertOrDropItem(Player player, ItemStack stack, SlottedStorage<ItemVariant> inventory) {
 		ItemStack ret = stack.copy();
-		int moved = insert(inventory, ItemResource.of(ret), ret.getCount());
+		int moved = insert(inventory, ItemVariant.of(ret), ret.getCount());
 		if (moved > 0) {
 			ret.shrink(moved);
 			if (ret.isEmpty()) {
@@ -113,9 +125,9 @@ public class InventoryHelper {
 		}
 	}
 
-	public static int runPickupOnPickupResponseUpgrades(Level level, UpgradeHandler upgradeHandler, ItemResource resource, int amount, TransactionContext tx) {
+	public static int runPickupOnPickupResponseUpgrades(Level level, UpgradeHandler upgradeHandler, ItemVariant resource, int amount, TransactionContext tx) {
 		// Some broken pickup resources are not empty but report 0 max stack size; skip them to avoid crashing stack-limit calculations.
-		if (amount <= 0 || resource.isEmpty() || resource.toStack().getMaxStackSize() <= 0) {
+		if (amount <= 0 || resource.isBlank() || resource.toStack().getMaxStackSize() <= 0) {
 			return 0;
 		}
 
@@ -140,18 +152,18 @@ public class InventoryHelper {
 		}
 	}
 
-	public static <T extends ResourceHandler<ItemResource> & ISlotStackAccessor> void iterate(T handler, BiConsumer<Integer, ItemStack> actOn) {
+	public static <T extends SlottedStorage<ItemVariant> & ISlotStackAccessor> void iterate(T handler, BiConsumer<Integer, ItemStack> actOn) {
 		iterate(handler, actOn, () -> false);
 	}
 
-	public static <T extends ResourceHandler<ItemResource> & ISlotStackAccessor> void iterate(T handler, BiConsumer<Integer, ItemStack> actOn,
+	public static <T extends SlottedStorage<ItemVariant> & ISlotStackAccessor> void iterate(T handler, BiConsumer<Integer, ItemStack> actOn,
 			BooleanSupplier shouldExit) {
 		iterate(handler, actOn, shouldExit, true);
 	}
 
-	public static <T extends ResourceHandler<ItemResource> & ISlotStackAccessor> void iterate(T handler, BiConsumer<Integer, ItemStack> actOn,
+	public static <T extends SlottedStorage<ItemVariant> & ISlotStackAccessor> void iterate(T handler, BiConsumer<Integer, ItemStack> actOn,
 			BooleanSupplier shouldExit, boolean getVirtualCounts) {
-		int slots = handler.size();
+		int slots = handler.getSlotCount();
 		for (int slot = 0; slot < slots; slot++) {
 			ItemStack stack;
 			stack = !getVirtualCounts && handler instanceof InventoryHandler inventoryHandler
@@ -164,15 +176,15 @@ public class InventoryHelper {
 		}
 	}
 
-	public static void iterate(ResourceHandler<ItemResource> handler, TriConsumer<Integer, ItemResource, Integer> actOn) {
+	public static void iterate(SlottedStorage<ItemVariant> handler, TriConsumer<Integer, ItemVariant, Integer> actOn) {
 		iterate(handler, actOn, () -> false);
 	}
 
-	public static void iterate(ResourceHandler<ItemResource> handler, TriConsumer<Integer, ItemResource, Integer> actOn, BooleanSupplier shouldExit) {
-		int slots = handler.size();
+	public static void iterate(SlottedStorage<ItemVariant> handler, TriConsumer<Integer, ItemVariant, Integer> actOn, BooleanSupplier shouldExit) {
+		int slots = size(handler);
 		for (int slot = 0; slot < slots; slot++) {
-			ItemResource resource = handler.getResource(slot);
-			int amount = handler.getAmountAsInt(slot);
+			ItemVariant resource = resourceAt(handler, slot);
+			int amount = amountAt(handler, slot);
 			actOn.accept(slot, resource, amount);
 			if (shouldExit.getAsBoolean()) {
 				break;
@@ -180,7 +192,7 @@ public class InventoryHelper {
 		}
 	}
 
-	public static int getCountMissingInHandler(ResourceHandler<ItemResource> itemHandler, ItemResource filter, int expectedCount) {
+	public static int getCountMissingInHandler(SlottedStorage<ItemVariant> itemHandler, ItemVariant filter, int expectedCount) {
 		MutableInt missingCount = new MutableInt(expectedCount);
 		iterate(itemHandler, (slot, resource, amount) -> {
 			if (resource.equals(filter)) {
@@ -190,20 +202,20 @@ public class InventoryHelper {
 		return missingCount.getValue();
 	}
 
-	public static <T, H extends ResourceHandler<ItemResource> & ISlotStackAccessor> T iterate(H handler, BiFunction<Integer, ItemStack, T> getFromStack,
+	public static <T, H extends SlottedStorage<ItemVariant> & ISlotStackAccessor> T iterate(H handler, BiFunction<Integer, ItemStack, T> getFromStack,
 			Supplier<T> supplyDefault, Predicate<T> shouldExit) {
 		return iterate(handler, slot -> getFromStack.apply(slot, handler.getStackInSlot(slot)), supplyDefault, shouldExit);
 	}
 
-	public static <T> T iterate(ResourceHandler<ItemResource> handler, TriFunction<Integer, ItemResource, Integer, T> getFromResource,
+	public static <T> T iterate(SlottedStorage<ItemVariant> handler, TriFunction<Integer, ItemVariant, Integer, T> getFromResource,
 			Supplier<T> supplyDefault, Predicate<T> shouldExit) {
-		return iterate(handler, slot -> getFromResource.apply(slot, handler.getResource(slot), handler.getAmountAsInt(slot)), supplyDefault, shouldExit);
+		return iterate(handler, slot -> getFromResource.apply(slot, resourceAt(handler, slot), amountAt(handler, slot)), supplyDefault, shouldExit);
 	}
 
-	public static <T, H extends ResourceHandler<ItemResource>> T iterate(ResourceHandler<ItemResource> handler, IntFunction<T> getFromHandler,
+	public static <T> T iterate(SlottedStorage<ItemVariant> handler, IntFunction<T> getFromHandler,
 			Supplier<T> supplyDefault, Predicate<T> shouldExit) {
 		T ret = supplyDefault.get();
-		int slots = handler.size();
+		int slots = size(handler);
 		for (int slot = 0; slot < slots; slot++) {
 			T apply = getFromHandler.apply(slot);
 			ret = apply;
@@ -214,15 +226,15 @@ public class InventoryHelper {
 		return ret;
 	}
 
-	public static ItemStack getAndRemove(ResourceHandler<ItemResource> itemHandler, int slot) {
-		if (slot >= itemHandler.size()) {
+	public static ItemStack getAndRemove(SlottedStorage<ItemVariant> itemHandler, int slot) {
+		if (slot >= size(itemHandler)) {
 			return ItemStack.EMPTY;
 		}
-		ItemStack stack = itemHandler.getResource(slot).toStack(itemHandler.getAmountAsInt(slot));
+		ItemStack stack = resourceAt(itemHandler, slot).toStack(amountAt(itemHandler, slot));
 		if (stack.isEmpty())
 			return ItemStack.EMPTY;
-		try (var tx = Transaction.openRoot()) {
-			int moved = itemHandler.extract(slot, ItemResource.of(stack), stack.getCount(), tx);
+		try (var tx = Transaction.openOuter()) {
+			int moved = extractAt(itemHandler, slot, ItemVariant.of(stack), stack.getCount(), tx);
 			if (moved > 0) {
 				tx.commit();
 				return stack.copyWithCount(moved);
@@ -231,11 +243,11 @@ public class InventoryHelper {
 		return ItemStack.EMPTY;
 	}
 
-	public static List<Integer> getEmptySlotsRandomized(ResourceHandler<ItemResource> inventory) {
+	public static List<Integer> getEmptySlotsRandomized(SlottedStorage<ItemVariant> inventory) {
 		List<Integer> list = Lists.newArrayList();
 
-		for (int i = 0; i < inventory.size(); ++i) {
-			if (inventory.getAmountAsInt(i) == 0) {
+		for (int i = 0; i < size(inventory); ++i) {
+			if (amountAt(inventory, i) == 0) {
 				list.add(i);
 			}
 		}
@@ -279,25 +291,25 @@ public class InventoryHelper {
 		Collections.shuffle(stacks, new Random());
 	}
 
-	public static void dropResources(ResourceHandler<ItemResource> inventoryHandler, Level level, BlockPos pos) {
+	public static void dropResources(SlottedStorage<ItemVariant> inventoryHandler, Level level, BlockPos pos) {
 		dropResources(inventoryHandler, level, pos.getX(), pos.getY(), pos.getZ());
 	}
 
-	public static void dropResources(ResourceHandler<ItemResource> inventoryHandler, Level level, double x, double y, double z) {
-		try (Transaction tx = Transaction.openRoot()) {
+	public static void dropResources(SlottedStorage<ItemVariant> inventoryHandler, Level level, double x, double y, double z) {
+		try (Transaction tx = Transaction.openOuter()) {
 			iterate(inventoryHandler, (slot, resource, amount) -> dropItem(inventoryHandler, level, x, y, z, slot, resource.toStack(amount), tx));
 			tx.commit();
 		}
 	}
 
-	public static <T extends ResourceHandler<ItemResource> & ISlotStackAccessor> void dropItems(T handler, Level level, double x, double y, double z) {
-		try (Transaction tx = Transaction.openRoot()) {
+	public static <T extends SlottedStorage<ItemVariant> & ISlotStackAccessor> void dropItems(T handler, Level level, double x, double y, double z) {
+		try (Transaction tx = Transaction.openOuter()) {
 			iterate(handler, (slot, stack) -> dropItem(handler, level, x, y, z, slot, stack, tx), () -> false, false);
 			tx.commit();
 		}
 	}
 
-	public static void dropItem(ResourceHandler<ItemResource> handler, Level level, double x, double y, double z, Integer slot, ItemStack stack,
+	public static void dropItem(SlottedStorage<ItemVariant> handler, Level level, double x, double y, double z, Integer slot, ItemStack stack,
 			Transaction tx) {
 		if (stack.isEmpty()) {
 			return;
@@ -308,7 +320,7 @@ public class InventoryHelper {
 			Containers.dropItemStack(level, x, y, z, stack.copyWithCount(countToDrop));
 			totalCountToDrop -= countToDrop;
 		}
-		handler.extract(handler.getResource(slot), handler.getAmountAsInt(slot), tx);
+		handler.extract(resourceAt(handler, slot), amountAt(handler, slot), tx);
 	}
 
 	public static int getAnalogOutputSignal(InventoryHandler handler) {
@@ -325,16 +337,16 @@ public class InventoryHelper {
 		return Mth.floor(percentFilled * 14.0F) + (isEmpty.get() ? 0 : 1);
 	}
 
-	public static List<ResourceHandler<ItemResource>> getItemHandlersFromPlayerIncludingContainers(Player player) {
-		List<ResourceHandler<ItemResource>> itemHandlers = new ArrayList<>();
+	public static List<Storage<ItemVariant>> getItemHandlersFromPlayerIncludingContainers(Player player) {
+		List<Storage<ItemVariant>> itemHandlers = new ArrayList<>();
 		PLAYER_INVENTORY_PROVIDERS.forEach(provider -> {
-			ResourceHandler<ItemResource> itemHandler = provider.apply(player);
+			SlottedStorage<ItemVariant> itemHandler = provider.apply(player);
 			itemHandlers.add(itemHandler);
-			for (int slot = 0; slot < itemHandler.size(); slot++) {
-				ItemStack slotStack = itemHandler.getResource(slot).toStack(itemHandler.getAmountAsInt(slot));
+			for (int slot = 0; slot < size(itemHandler); slot++) {
+				ItemStack slotStack = resourceAt(itemHandler, slot).toStack(amountAt(itemHandler, slot));
 				if (slotStack.isEmpty())
 					continue;
-				ResourceHandler<ItemResource> containerHandler = ItemAccess.forStack(slotStack).getCapability(Capabilities.Item.ITEM);
+				Storage<ItemVariant> containerHandler = CapabilityHelper.getItemStorage(slotStack);
 				if (containerHandler != null) {
 					itemHandlers.add(containerHandler);
 				}
@@ -343,8 +355,8 @@ public class InventoryHelper {
 		return itemHandlers;
 	}
 
-	public static List<ResourceHandler<ItemResource>> getEquipmentItemHandlersFromPlayer(Player player) {
-		List<ResourceHandler<ItemResource>> itemHandlers = new ArrayList<>();
+	public static List<SlottedStorage<ItemVariant>> getEquipmentItemHandlersFromPlayer(Player player) {
+		List<SlottedStorage<ItemVariant>> itemHandlers = new ArrayList<>();
 		PLAYER_EQUIPMENT_INVENTORY_PROVIDERS.forEach(provider -> {
 			itemHandlers.add(provider.apply(player));
 		});
@@ -427,10 +439,10 @@ public class InventoryHelper {
 		return uniqueStacks;
 	}
 
-	public static Set<ItemStackKey> getUniqueStacks(ResourceHandler<ItemResource> handler) {
+	public static Set<ItemStackKey> getUniqueStacks(SlottedStorage<ItemVariant> handler) {
 		Set<ItemStackKey> uniqueStacks = new HashSet<>();
 		iterate(handler, (slot, resource, amount) -> {
-			if (resource.isEmpty()) {
+			if (resource.isBlank()) {
 				return;
 			}
 			ItemStackKey itemStackKey = ItemStackKey.of(resource);
@@ -439,44 +451,44 @@ public class InventoryHelper {
 		return uniqueStacks;
 	}
 
-	public static List<ItemStack> insertIntoInventory(List<ItemStack> stacks, ResourceHandler<ItemResource> handler, TransactionContext tx) {
+	public static List<ItemStack> insertIntoInventory(List<ItemStack> stacks, Storage<ItemVariant> handler, TransactionContext tx) {
 		if (stacks.isEmpty()) {
 			return stacks;
 		}
 
 		List<ItemStack> remaining = new ArrayList<>();
 		for (ItemStack stack : stacks) {
-			int inserted = handler.insert(ItemResource.of(stack), stack.getCount(), tx);
+			long inserted = handler.insert(ItemVariant.of(stack), stack.getCount(), tx);
 			if (inserted < stack.getCount()) {
-				remaining.add(stack.copyWithCount(stack.getCount() - inserted));
+				remaining.add(stack.copyWithCount((int) (stack.getCount() - inserted)));
 			}
 		}
 		return remaining;
 	}
 
-	public static void set(ResourceHandler<ItemResource> handler, int index, ItemResource resource, int amount) {
-		try (Transaction tx = Transaction.openRoot()) {
-			ItemResource currentResource = handler.getResource(index);
-			if (!currentResource.isEmpty()) {
-				handler.extract(index, currentResource, handler.getAmountAsInt(index), tx);
+	public static void set(SlottedStorage<ItemVariant> handler, int index, ItemVariant resource, int amount) {
+		try (Transaction tx = Transaction.openOuter()) {
+			ItemVariant currentResource = resourceAt(handler, index);
+			if (!currentResource.isBlank()) {
+				extractAt(handler, index, currentResource, amountAt(handler, index), tx);
 			}
-			if (!resource.isEmpty()) {
-				handler.insert(index, resource, amount, tx);
+			if (!resource.isBlank()) {
+				insertAt(handler, index, resource, amount, tx);
 			}
 			tx.commit();
 		}
 	}
 
-	public static int insert(int index, ResourceHandler<ItemResource> inv, ItemResource res, int amount) {
-		try (Transaction tx = Transaction.openRoot()) {
-			int moved = inv.insert(index, res, amount, tx);
+	public static int insert(int index, SlottedStorage<ItemVariant> inv, ItemVariant res, int amount) {
+		try (Transaction tx = Transaction.openOuter()) {
+			int moved = insertAt(inv, index, res, amount, tx);
 			if (moved > 0)
 				tx.commit();
 			return moved;
 		}
 	}
 
-	public static List<ItemStack> getStacks(ResourceHandler<ItemResource> handler) {
+	public static List<ItemStack> getStacks(SlottedStorage<ItemVariant> handler) {
 		List<ItemStack> stacks = new ArrayList<>();
 		iterate(handler, (slot, resource, amount) -> {
 			stacks.add(resource.toStack(amount));
@@ -484,25 +496,25 @@ public class InventoryHelper {
 		return stacks;
 	}
 
-	public static int insertMatchingFirst(ResourceHandler<ItemResource> inventory, ItemStack stack) {
-		ItemResource resource = ItemResource.of(stack);
+	public static int insertMatchingFirst(SlottedStorage<ItemVariant> inventory, ItemStack stack) {
+		ItemVariant resource = ItemVariant.of(stack);
 		int amount = stack.getCount();
 
 		int inserted = 0;
-		try (var tx = Transaction.openRoot()) {
-			for (int index = 0; index < inventory.size(); index++) {
-				ItemResource slotResource = inventory.getResource(index);
-				if (!slotResource.isEmpty() && slotResource.equals(resource)) {
-					inserted += inventory.insert(index, resource, amount - inserted, tx);
+		try (var tx = Transaction.openOuter()) {
+			for (int index = 0; index < size(inventory); index++) {
+				ItemVariant slotResource = resourceAt(inventory, index);
+				if (!slotResource.isBlank() && slotResource.equals(resource)) {
+					inserted += insertAt(inventory, index, resource, amount - inserted, tx);
 				}
 				if (inserted == amount) {
 					break;
 				}
 			}
-			for (int index = 0; index < inventory.size(); index++) {
-				ItemResource slotResource = inventory.getResource(index);
-				if (slotResource.isEmpty()) {
-					inserted += inventory.insert(index, resource, amount - inserted, tx);
+			for (int index = 0; index < size(inventory); index++) {
+				ItemVariant slotResource = resourceAt(inventory, index);
+				if (slotResource.isBlank()) {
+					inserted += insertAt(inventory, index, resource, amount - inserted, tx);
 				}
 				if (inserted == amount) {
 					break;
@@ -516,13 +528,13 @@ public class InventoryHelper {
 		return inserted;
 	}
 
-	public static int insert(ResourceHandler<ItemResource> inv, ItemStack stack) {
-		return insert(inv, ItemResource.of(stack), stack.getCount());
+	public static int insert(Storage<ItemVariant> inv, ItemStack stack) {
+		return insert(inv, ItemVariant.of(stack), stack.getCount());
 	}
 
-	public static int insert(ResourceHandler<ItemResource> inv, ItemResource res, int amount) {
-		try (var tx = Transaction.openRoot()) {
-			int moved = inv.insert(res, amount, tx);
+	public static int insert(Storage<ItemVariant> inv, ItemVariant res, int amount) {
+		try (var tx = Transaction.openOuter()) {
+			int moved = (int) inv.insert(res, amount, tx);
 			if (moved > 0)
 				tx.commit();
 			return moved;
@@ -531,21 +543,21 @@ public class InventoryHelper {
 
 	// TODO cleanup below anything that's not used anywhere else
 
-	public static int simulateInsert(ResourceHandler<ItemResource> inv, ItemResource res, int amount) {
-		try (var tx = Transaction.openRoot()) {
-			return inv.insert(res, amount, tx);
+	public static int simulateInsert(Storage<ItemVariant> inv, ItemVariant res, int amount) {
+		try (var tx = Transaction.openOuter()) {
+			return (int) inv.insert(res, amount, tx);
 		}
 	}
 
-	public static int extractMatching(ResourceHandler<ItemResource> inv, Predicate<ItemStack> match, int maxAmount, Transaction tx) {
+	public static int extractMatching(SlottedStorage<ItemVariant> inv, Predicate<ItemStack> match, int maxAmount, Transaction tx) {
 		int moved = 0;
-		int slots = inv.size();
+		int slots = size(inv);
 		for (int i = 0; i < slots && moved < maxAmount; i++) {
-			ItemStack s = inv.getResource(i).toStack(inv.getAmountAsInt(i));
+			ItemStack s = resourceAt(inv, i).toStack(amountAt(inv, i));
 			if (s.isEmpty() || !match.test(s))
 				continue;
 			int want = Math.min(maxAmount - moved, s.getCount());
-			moved += inv.extract(i, ItemResource.of(s), want, tx);
+			moved += extractAt(inv, i, ItemVariant.of(s), want, tx);
 		}
 		return moved;
 	}
@@ -553,8 +565,8 @@ public class InventoryHelper {
 	/**
 	 * Convenience: opens a transaction and commits if anything moved.
 	 */
-	public static int extractMatching(ResourceHandler<ItemResource> inv, Predicate<ItemStack> match, int maxAmount) {
-		try (var tx = Transaction.openRoot()) {
+	public static int extractMatching(SlottedStorage<ItemVariant> inv, Predicate<ItemStack> match, int maxAmount) {
+		try (var tx = Transaction.openOuter()) {
 			int moved = extractMatching(inv, match, maxAmount, tx);
 			if (moved > 0)
 				tx.commit();
@@ -565,8 +577,8 @@ public class InventoryHelper {
 	/**
 	 * Convenience: simulation (no commit).
 	 */
-	public static int simulateExtractMatching(ResourceHandler<ItemResource> inv, Predicate<ItemStack> match, int maxAmount) {
-		try (var tx = Transaction.openRoot()) {
+	public static int simulateExtractMatching(SlottedStorage<ItemVariant> inv, Predicate<ItemStack> match, int maxAmount) {
+		try (var tx = Transaction.openOuter()) {
 			return extractMatching(inv, match, maxAmount, tx);
 		}
 	}
@@ -574,36 +586,36 @@ public class InventoryHelper {
 	/**
 	 * Extract an exact item match (same item + components), within the given transaction.
 	 */
-	public static int extract(ResourceHandler<ItemResource> inv, ItemStack wanted, int maxAmount, Transaction tx) {
+	public static int extract(SlottedStorage<ItemVariant> inv, ItemStack wanted, int maxAmount, Transaction tx) {
 		int limit = Math.min(maxAmount, wanted.getCount());
 		return extractMatching(inv, s -> ItemStack.isSameItemSameComponents(s, wanted), limit, tx);
 	}
 
-	public static int simulateExtractExact(ResourceHandler<ItemResource> inv, ItemResource wanted, int maxAmount) {
-		try (var tx = Transaction.openRoot()) {
-			return inv.extract(wanted, maxAmount, tx);
+	public static int simulateExtractExact(SlottedStorage<ItemVariant> inv, ItemVariant wanted, int maxAmount) {
+		try (var tx = Transaction.openOuter()) {
+			return (int) inv.extract(wanted, maxAmount, tx);
 		}
 	}
 
-	public static int extract(ResourceHandler<ItemResource> inv, int index, ItemResource wanted, int maxAmount) {
-		try (var tx = Transaction.openRoot()) {
-			int extracted = inv.extract(index, wanted, maxAmount, tx);
+	public static int extract(SlottedStorage<ItemVariant> inv, int index, ItemVariant wanted, int maxAmount) {
+		try (var tx = Transaction.openOuter()) {
+			int extracted = extractAt(inv, index, wanted, maxAmount, tx);
 			tx.commit();
 			return extracted;
 		}
 	}
 
-	public static int extract(ResourceHandler<ItemResource> inv, ItemResource wanted, int maxAmount) {
-		try (var tx = Transaction.openRoot()) {
-			int extracted = inv.extract(wanted, maxAmount, tx);
+	public static int extract(SlottedStorage<ItemVariant> inv, ItemVariant wanted, int maxAmount) {
+		try (var tx = Transaction.openOuter()) {
+			int extracted = (int) inv.extract(wanted, maxAmount, tx);
 			tx.commit();
 			return extracted;
 		}
 	}
 
-	public static int extract(ResourceHandler<ItemResource> inv, ItemStack stackToExtract) {
-		try (var tx = Transaction.openRoot()) {
-			int extracted = inv.extract(ItemResource.of(stackToExtract), stackToExtract.getCount(), tx);
+	public static int extract(SlottedStorage<ItemVariant> inv, ItemStack stackToExtract) {
+		try (var tx = Transaction.openOuter()) {
+			int extracted = (int) inv.extract(ItemVariant.of(stackToExtract), stackToExtract.getCount(), tx);
 			if (extracted > 0) {
 				tx.commit();
 			}
@@ -614,20 +626,41 @@ public class InventoryHelper {
 	/**
 	 * Move resources between handlers with an optional filter, within the given transaction.
 	 */
-	public static int move(ResourceHandler<ItemResource> from, ResourceHandler<ItemResource> to, Predicate<ItemResource> filter, int maxAmount,
-			Transaction tx) {
-		return ResourceHandlerUtil.move(from, to, filter, maxAmount, tx);
+	public static int move(Storage<ItemVariant> from, Storage<ItemVariant> to, Predicate<ItemVariant> filter, int maxAmount, Transaction tx) {
+		return (int) StorageUtil.move(from, to, filter, maxAmount, tx);
 	}
 
 	/**
 	 * Convenience: opens a transaction and commits if anything moved.
 	 */
-	public static int move(ResourceHandler<ItemResource> from, ResourceHandler<ItemResource> to, Predicate<ItemResource> filter, int maxAmount) {
-		try (var tx = Transaction.openRoot()) {
+	public static int move(Storage<ItemVariant> from, Storage<ItemVariant> to, Predicate<ItemVariant> filter, int maxAmount) {
+		try (var tx = Transaction.openOuter()) {
 			int moved = move(from, to, filter, maxAmount, tx);
 			if (moved > 0)
 				tx.commit();
 			return moved;
 		}
+	}
+
+	// Slot helpers: SlottedStorage exposes slots as SingleSlotStorage views; amounts are narrowed to int because ItemStack counts are int.
+
+	private static int size(SlottedStorage<ItemVariant> handler) {
+		return handler.getSlotCount();
+	}
+
+	private static ItemVariant resourceAt(SlottedStorage<ItemVariant> handler, int slot) {
+		return handler.getSlot(slot).getResource();
+	}
+
+	private static int amountAt(SlottedStorage<ItemVariant> handler, int slot) {
+		return (int) handler.getSlot(slot).getAmount();
+	}
+
+	private static int insertAt(SlottedStorage<ItemVariant> handler, int slot, ItemVariant resource, int amount, TransactionContext tx) {
+		return (int) handler.getSlot(slot).insert(resource, amount, tx);
+	}
+
+	private static int extractAt(SlottedStorage<ItemVariant> handler, int slot, ItemVariant resource, int amount, TransactionContext tx) {
+		return (int) handler.getSlot(slot).extract(resource, amount, tx);
 	}
 }

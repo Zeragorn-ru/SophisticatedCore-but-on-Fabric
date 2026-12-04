@@ -1,6 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.tank;
 
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.p3pp3rf1y.sophisticatedcore.Config.ModConfigSpec;
 
 public class TankUpgradeConfig {
 	public final ModConfigSpec.IntValue capacityPerSlotRow;

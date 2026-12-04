@@ -2,10 +2,10 @@ package net.p3pp3rf1y.sophisticatedcore.util;
 
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.ValueInput;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ISlotStackAccessor;
+import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStacksResourceHandler;
 
 import java.util.Objects;
 
@@ -17,17 +17,17 @@ public class FilterItemStackHandler extends ItemStacksResourceHandler implements
 	}
 
 	@Override
-	protected int getCapacity(int index, ItemResource resource) {
+	protected int getCapacity(int index, ItemVariant resource) {
 		return 1;
 	}
 
 	@Override
-	public int extract(int index, ItemResource resource, int amount, TransactionContext transaction) {
+	public long extract(int index, ItemVariant resource, long amount, TransactionContext transaction) {
 		return 0;
 	}
 
 	@Override
-	public int insert(int index, ItemResource resource, int amount, TransactionContext transaction) {
+	public long insert(int index, ItemVariant resource, long amount, TransactionContext transaction) {
 		return 0;
 	}
 

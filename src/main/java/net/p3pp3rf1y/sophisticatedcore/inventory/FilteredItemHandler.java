@@ -1,17 +1,21 @@
 package net.p3pp3rf1y.sophisticatedcore.inventory;
 
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.FilterLogic;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
-public class FilteredItemHandler<T extends ResourceHandler<ItemResource>> implements ResourceHandler<ItemResource> {
+public class FilteredItemHandler<T extends ITrackedContentsItemResourceHandler> implements SlottedStorage<ItemVariant> {
 	protected final T inventoryHandler;
 	protected final List<FilterLogic> inputFilters;
 	protected final List<FilterLogic> outputFilters;
@@ -22,23 +26,42 @@ public class FilteredItemHandler<T extends ResourceHandler<ItemResource>> implem
 		this.outputFilters = outputFilters;
 	}
 
-	@Override
 	public int size() {
 		return inventoryHandler.size();
 	}
 
 	@Override
-	public ItemResource getResource(int i) {
-		return inventoryHandler.getResource(i);
+	public int getSlotCount() {
+		return size();
 	}
 
 	@Override
+	public SingleSlotStorage<ItemVariant> getSlot(int slot) {
+		return new FilteredSlot(slot);
+	}
+
+	@Override
+	public Iterator<StorageView<ItemVariant>> iterator() {
+		List<StorageView<ItemVariant>> views = new ArrayList<>(size());
+		for (int slot = 0; slot < size(); slot++) {
+			views.add(getSlot(slot));
+		}
+		return views.iterator();
+	}
+
+	public ItemVariant getResource(int i) {
+		return inventoryHandler.getResource(i);
+	}
+
 	public long getAmountAsLong(int i) {
 		return inventoryHandler.getAmountAsLong(i);
 	}
 
-	@Override
-	public int insert(int index, ItemResource resource, int amount, TransactionContext transactionContext) {
+	public int getAmountAsInt(int i) {
+		return (int) getAmountAsLong(i);
+	}
+
+	public long insert(int index, ItemVariant resource, long amount, TransactionContext transactionContext) {
 		if (matchesFilters(resource, inputFilters)) {
 			return inventoryHandler.insert(index, resource, amount, transactionContext);
 		}
@@ -46,7 +69,7 @@ public class FilteredItemHandler<T extends ResourceHandler<ItemResource>> implem
 	}
 
 	@Override
-	public int insert(ItemResource resource, int amount, TransactionContext transaction) {
+	public long insert(ItemVariant resource, long amount, TransactionContext transaction) {
 		if (matchesFilters(resource, inputFilters)) {
 			return inventoryHandler.insert(resource, amount, transaction);
 		}
@@ -54,22 +77,25 @@ public class FilteredItemHandler<T extends ResourceHandler<ItemResource>> implem
 	}
 
 	@Override
-	public int extract(ItemResource resource, int amount, TransactionContext transaction) {
+	public long extract(ItemVariant resource, long amount, TransactionContext transaction) {
 		if (matchesFilters(resource, outputFilters)) {
 			return inventoryHandler.extract(resource, amount, transaction);
 		}
 		return 0;
 	}
 
-	@Override
-	public int extract(int index, ItemResource resource, int amount, TransactionContext transactionContext) {
+	public long extract(int index, ItemVariant resource, long amount, TransactionContext transactionContext) {
 		if (matchesFilters(resource, outputFilters)) {
 			return inventoryHandler.extract(index, resource, amount, transactionContext);
 		}
 		return 0;
 	}
 
-	protected boolean matchesFilters(ItemResource resource, List<FilterLogic> filters) {
+	public void set(int index, ItemVariant resource, int amount) {
+		inventoryHandler.set(index, resource, amount);
+	}
+
+	protected boolean matchesFilters(ItemVariant resource, List<FilterLogic> filters) {
 		if (filters.isEmpty()) {
 			return true;
 		}
@@ -99,17 +125,53 @@ public class FilteredItemHandler<T extends ResourceHandler<ItemResource>> implem
 		return false;
 	}
 
-	@Override
-	public long getCapacityAsLong(int i, ItemResource resource) {
+	public long getCapacityAsLong(int i, ItemVariant resource) {
 		return inventoryHandler.getCapacityAsLong(i, resource);
 	}
 
-	@Override
-	public boolean isValid(int i, ItemResource resource) {
+	public boolean isValid(int i, ItemVariant resource) {
 		if (matchesFilters(resource, inputFilters)) {
 			return inventoryHandler.isValid(i, resource);
 		}
 		return false;
+	}
+
+	private class FilteredSlot implements SingleSlotStorage<ItemVariant> {
+		private final int slot;
+
+		private FilteredSlot(int slot) {
+			this.slot = slot;
+		}
+
+		@Override
+		public long insert(ItemVariant resource, long maxAmount, TransactionContext transaction) {
+			return FilteredItemHandler.this.insert(slot, resource, maxAmount, transaction);
+		}
+
+		@Override
+		public long extract(ItemVariant resource, long maxAmount, TransactionContext transaction) {
+			return FilteredItemHandler.this.extract(slot, resource, maxAmount, transaction);
+		}
+
+		@Override
+		public boolean isResourceBlank() {
+			return getResource().isBlank();
+		}
+
+		@Override
+		public ItemVariant getResource() {
+			return FilteredItemHandler.this.getResource(slot);
+		}
+
+		@Override
+		public long getAmount() {
+			return getAmountAsLong(slot);
+		}
+
+		@Override
+		public long getCapacity() {
+			return getCapacityAsLong(slot, getResource());
+		}
 	}
 
 	public static class Modifiable extends FilteredItemHandler<ITrackedContentsItemResourceHandler> implements ITrackedContentsItemResourceHandler {
@@ -123,18 +185,8 @@ public class FilteredItemHandler<T extends ResourceHandler<ItemResource>> implem
 		}
 
 		@Override
-		public int insert(int index, ItemResource resource, int amount, TransactionContext transactionContext) {
-			return super.insert(index, resource, amount, transactionContext);
-		}
-
-		@Override
 		public ItemStack getStackInSlot(int slot) {
 			return inventoryHandler.getStackInSlot(slot);
-		}
-
-		@Override
-		public int insert(ItemResource resource, int amount, TransactionContext transaction) {
-			return super.insert(resource, amount, transaction);
 		}
 
 		protected boolean matchesFilters(ItemStack stack, List<FilterLogic> filters) {

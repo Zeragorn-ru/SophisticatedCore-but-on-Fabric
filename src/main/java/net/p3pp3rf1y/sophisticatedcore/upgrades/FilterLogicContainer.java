@@ -1,9 +1,8 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades;
 
 import net.minecraft.world.inventory.Slot;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.FilterSlotItemHandler;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.IServerUpdater;
 
@@ -19,8 +18,8 @@ public class FilterLogicContainer<T extends FilterLogic> extends FilterLogicCont
 
 	public FilterLogicContainer(Supplier<T> filterLogic, IServerUpdater serverUpdater, Consumer<Slot> addSlot, BiConsumer<Integer, Integer> onFilterSlotSet) {
 		super(serverUpdater, filterLogic, addSlot);
-		ItemStacksResourceHandler filterHandler = filterLogic.get().getFilterHandler();
-		for (int slot = 0; slot < filterHandler.size(); slot++) {
+		SlottedStorage<ItemVariant> filterHandler = filterLogic.get().getFilterHandler();
+		for (int slot = 0; slot < filterHandler.getSlotCount(); slot++) {
 			FilterLogicSlot filterSlot = new FilterLogicSlot(() -> filterLogic.get().getFilterHandler(), slot, onFilterSlotSet);
 			addSlot.accept(filterSlot);
 			filterSlots.add(filterSlot);
@@ -31,7 +30,7 @@ public class FilterLogicContainer<T extends FilterLogic> extends FilterLogicCont
 		private boolean enabled = true;
 		private final BiConsumer<Integer, Integer> onSet;
 
-		public FilterLogicSlot(Supplier<ResourceHandler<ItemResource>> filterHandler, int slot, BiConsumer<Integer, Integer> onSet) {
+		public FilterLogicSlot(Supplier<SlottedStorage<ItemVariant>> filterHandler, int slot, BiConsumer<Integer, Integer> onSet) {
 			super(filterHandler, slot, -100, -100);
 			this.onSet = onSet;
 		}

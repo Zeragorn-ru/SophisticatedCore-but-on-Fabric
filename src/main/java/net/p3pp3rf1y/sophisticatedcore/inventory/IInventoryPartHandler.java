@@ -5,9 +5,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.transfer.IndexModifier;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.util.SlotRange;
 import org.jspecify.annotations.Nullable;
@@ -30,7 +29,7 @@ public interface IInventoryPartHandler {
 		return false;
 	}
 
-	default int getCapacity(int slot, ItemResource resource) {
+	default int getCapacity(int slot, ItemVariant resource) {
 		return 0;
 	}
 
@@ -42,19 +41,19 @@ public interface IInventoryPartHandler {
 		return 0;
 	}
 
-	default int extract(int slot, ItemResource resource, int amount, TransactionContext transaction, IResourceExtractor extractSuper) {
+	default long extract(int slot, ItemVariant resource, long amount, TransactionContext transaction, IResourceExtractor extractSuper) {
 		return 0;
 	}
 
-	default int insert(int slot, ItemResource resource, int amount, TransactionContext transaction, IResourceInserter insertSuper) {
+	default long insert(int slot, ItemVariant resource, long amount, TransactionContext transaction, IResourceInserter insertSuper) {
 		return 0;
 	}
 
-	default void set(int slot, ItemResource resource, int amount, IndexModifier<ItemResource> setSuper) {
+	default void set(int slot, ItemVariant resource, int amount, ISlotResourceMutator setSuper) {
 		// noop
 	}
 
-	default boolean isValid(int slot, ItemResource resource, @Nullable Player player, BiPredicate<Integer, ItemResource> isValidSuper) {
+	default boolean isValid(int slot, ItemVariant resource, @Nullable Player player, BiPredicate<Integer, ItemVariant> isValidSuper) {
 		return false;
 	}
 
@@ -105,8 +104,8 @@ public interface IInventoryPartHandler {
 		return false;
 	}
 
-	default ItemResource getResource(int index, IntFunction<ItemResource> getResourceSuper) {
-		return ItemResource.EMPTY;
+	default ItemVariant getResource(int index, IntFunction<ItemVariant> getResourceSuper) {
+		return ItemVariant.blank();
 	}
 
 	default long getAmountAsLong(int index, IntFunction<Long> amountAsLongSuper) {
@@ -137,27 +136,27 @@ public interface IInventoryPartHandler {
 		}
 
 		@Override
-		public int getCapacity(int slot, ItemResource resource) {
+		public int getCapacity(int slot, ItemVariant resource) {
 			return parent.getBaseCapacity(resource);
 		}
 
 		@Override
-		public int extract(int slot, ItemResource resource, int amount, TransactionContext transaction, IResourceExtractor extractSuper) {
+		public long extract(int slot, ItemVariant resource, long amount, TransactionContext transaction, IResourceExtractor extractSuper) {
 			return extractSuper.extract(slot, resource, amount, transaction);
 		}
 
 		@Override
-		public int insert(int slot, ItemResource resource, int amount, TransactionContext transaction, IResourceInserter insertSuper) {
+		public long insert(int slot, ItemVariant resource, long amount, TransactionContext transaction, IResourceInserter insertSuper) {
 			return insertSuper.insert(slot, resource, amount, transaction);
 		}
 
 		@Override
-		public void set(int slot, ItemResource resource, int amount, IndexModifier<ItemResource> setSuper) {
+		public void set(int slot, ItemVariant resource, int amount, ISlotResourceMutator setSuper) {
 			setSuper.set(slot, resource, amount);
 		}
 
 		@Override
-		public boolean isValid(int slot, ItemResource resource, @Nullable Player player, BiPredicate<Integer, ItemResource> isValidSuper) {
+		public boolean isValid(int slot, ItemVariant resource, @Nullable Player player, BiPredicate<Integer, ItemVariant> isValidSuper) {
 			return true;
 		}
 
@@ -187,7 +186,7 @@ public interface IInventoryPartHandler {
 		}
 
 		@Override
-		public ItemResource getResource(int index, IntFunction<ItemResource> getResourceSuper) {
+		public ItemVariant getResource(int index, IntFunction<ItemVariant> getResourceSuper) {
 			return getResourceSuper.apply(index);
 		}
 

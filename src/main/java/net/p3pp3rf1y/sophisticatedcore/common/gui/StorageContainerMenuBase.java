@@ -24,9 +24,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.neoforged.neoforge.common.CommonHooks;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
@@ -660,7 +660,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 	protected void sendToServer(Consumer<CompoundTag> addData) {
 		CompoundTag data = new CompoundTag();
 		addData.accept(data);
-		ClientPacketDistributor.sendToServer(new SyncContainerClientDataPayload(data));
+		ClientPlayNetworking.send(new SyncContainerClientDataPayload(data));
 	}
 
 	public void setUpgradeEnabled(int upgradeSlot, boolean enabled) {
@@ -1071,7 +1071,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 				noItemSlotTextures.computeIfAbsent(noItemIcon, rl -> new HashSet<>()).add(slot);
 			}
 		}
-		PacketDistributor.sendToPlayer(serverPlayer, new SyncEmptySlotIconsPayload(noItemSlotTextures));
+		ServerPlayNetworking.send(serverPlayer, new SyncEmptySlotIconsPayload(noItemSlotTextures));
 	}
 
 	private void sendAdditionalSlotInfo() {
@@ -1103,7 +1103,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 				slotFilterItems.put(slot, inventoryHandler.getFilterItem(slot).builtInRegistryHolder());
 			}
 		}
-		PacketDistributor.sendToPlayer(serverPlayer,
+		ServerPlayNetworking.send(serverPlayer,
 				new SyncAdditionalSlotInfoPayload(inaccessibleSlots, inaccessibleSlotsWithoutOverlay, slotLimitOverrides, infiniteSlots, slotFilterItems));
 	}
 
@@ -1914,17 +1914,17 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 			}
 		} else {
 			if (player instanceof ServerPlayer serverPlayer) {
-				PacketDistributor.sendToPlayer(serverPlayer, new SyncSlotChangeErrorPayload(errorUpgradeSlotChangeResult));
+				ServerPlayNetworking.send(serverPlayer, new SyncSlotChangeErrorPayload(errorUpgradeSlotChangeResult));
 			}
 		}
 	}
 
 	public void transferItemsToPlayerInventory(boolean filterByContents) {
-		ClientPacketDistributor.sendToServer(new TransferItemsPayload(true, filterByContents));
+		ClientPlayNetworking.send(new TransferItemsPayload(true, filterByContents));
 	}
 
 	public void transferItemsToStorage(boolean filterByContents) {
-		ClientPacketDistributor.sendToServer(new TransferItemsPayload(false, filterByContents));
+		ClientPlayNetworking.send(new TransferItemsPayload(false, filterByContents));
 	}
 
 	private record ReloadCheckResult(boolean reloadNeeded, boolean removeOpenTabId) {

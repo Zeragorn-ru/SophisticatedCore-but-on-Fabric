@@ -13,8 +13,9 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.level.LevelEvent;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.minecraft.world.level.Level;
 
 import java.util.Map;
 import java.util.UUID;
@@ -54,9 +55,15 @@ public class StorageSoundHandler {
 		});
 	}
 
-	public static void tick(LevelTickEvent.Post event) {
-		if (!storageSounds.isEmpty() && lastPlaybackChecked < event.getLevel().getGameTime() - SOUND_STOP_CHECK_INTERVAL) {
-			lastPlaybackChecked = event.getLevel().getGameTime();
+	public static void register() {
+		ClientTickEvents.END_LEVEL_TICK.register(StorageSoundHandler::tick);
+		// TODO(port): Fabric has no per-level unload event in this API version; state is cleared on disconnect instead.
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> onWorldUnload());
+	}
+
+	public static void tick(Level level) {
+		if (!storageSounds.isEmpty() && lastPlaybackChecked < level.getGameTime() - SOUND_STOP_CHECK_INTERVAL) {
+			lastPlaybackChecked = level.getGameTime();
 			storageSounds.entrySet().removeIf(entry -> !Minecraft.getInstance().getSoundManager().isActive(entry.getValue()));
 		}
 	}
@@ -126,8 +133,7 @@ public class StorageSoundHandler {
 		}
 	}
 
-	@SuppressWarnings({"unused", "java:S1172"}) // needs to be here for addListener to recognize which event this method should be subscribed to
-	public static void onWorldUnload(LevelEvent.Unload evt) {
+	public static void onWorldUnload() {
 		storageSounds.clear();
 		lastPlaybackChecked = 0;
 	}

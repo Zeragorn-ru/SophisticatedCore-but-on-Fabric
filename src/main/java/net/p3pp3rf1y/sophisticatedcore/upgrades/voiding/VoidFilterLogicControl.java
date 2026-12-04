@@ -6,8 +6,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.block.FluidModel;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.world.level.material.FluidState;
-import net.neoforged.neoforge.client.fluid.FluidTintSource;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.GuiHelper;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Position;
@@ -38,14 +39,13 @@ public class VoidFilterLogicControl extends FilterLogicControl<FilterLogic, Filt
 		}
 
 		for (int slot = 0; slot < fluidFilterContainer.getNumberOfFluidFilters(); slot++) {
-			FluidStack fluid = fluidFilterContainer.getFluid(slot);
-			if (!fluid.isEmpty()) {
-				FluidState fluidState = fluid.getFluid().defaultFluidState();
+			ResourceAmount<FluidVariant> fluid = fluidFilterContainer.getFluid(slot);
+			if (!fluid.resource().isBlank()) {
+				FluidState fluidState = fluid.resource().getFluid().defaultFluidState();
 				FluidModel fluidModel = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(fluidState);
 				TextureAtlasSprite still = fluidModel.stillMaterial().sprite();
-				int color = fluidModel.tintSource() instanceof FluidTintSource fluidTintSource
-						? fluidTintSource.colorAsStack(fluid)
-						: fluidModel.tintSource() != null ? fluidModel.tintSource().color(fluidState.createLegacyBlock()) : -1;
+				// TODO(port): tint - NeoForge FluidTintSource.colorAsStack(FluidStack) has no Fabric equivalent; using the block-state tint.
+				int color = fluidModel.tintSource() != null ? fluidModel.tintSource().color(fluidState.createLegacyBlock()) : -1;
 				int slotX = x + slot % slotsPerRow * 18 + 1;
 				int slotY = y + slotsTopYOffset + slot / slotsPerRow * 18 + 1;
 				GuiHelper.renderTiledSprite(guiGraphics, still, color, slotX, slotY, 16);
@@ -58,9 +58,9 @@ public class VoidFilterLogicControl extends FilterLogicControl<FilterLogic, Filt
 		super.extractTooltip(screen, guiGraphics, mouseX, mouseY);
 		int slot = getFilterSlot(mouseX, mouseY);
 		if (slot >= 0) {
-			FluidStack fluid = fluidFilterContainer.getFluid(slot);
-			if (!fluid.isEmpty()) {
-				GuiHelper.extractTooltip(screen, guiGraphics, List.of(fluid.getHoverName()), mouseX, mouseY);
+			ResourceAmount<FluidVariant> fluid = fluidFilterContainer.getFluid(slot);
+			if (!fluid.resource().isBlank()) {
+				GuiHelper.extractTooltip(screen, guiGraphics, List.of(FluidVariantAttributes.getName(fluid.resource())), mouseX, mouseY);
 			}
 		}
 	}

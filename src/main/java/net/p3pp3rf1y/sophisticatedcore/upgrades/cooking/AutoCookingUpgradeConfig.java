@@ -1,14 +1,14 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.cooking;
 
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.PortConfigSpec;
 
 public class AutoCookingUpgradeConfig extends CookingUpgradeConfig {
-	public final ModConfigSpec.IntValue inputFilterSlots;
-	public final ModConfigSpec.IntValue inputFilterSlotsInRow;
-	public final ModConfigSpec.IntValue fuelFilterSlots;
-	public final ModConfigSpec.IntValue fuelFilterSlotsInRow;
+	public final PortConfigSpec.IntValue inputFilterSlots;
+	public final PortConfigSpec.IntValue inputFilterSlotsInRow;
+	public final PortConfigSpec.IntValue fuelFilterSlots;
+	public final PortConfigSpec.IntValue fuelFilterSlotsInRow;
 
-	public AutoCookingUpgradeConfig(ModConfigSpec.Builder builder, String upgradeName, String path) {
+	public AutoCookingUpgradeConfig(PortConfigSpec.Builder builder, String upgradeName, String path) {
 		super(builder, upgradeName, path);
 		inputFilterSlots = builder.comment("Number of input filter slots").defineInRange("inputFilterSlots", 8, 1, 20);
 		inputFilterSlotsInRow = builder.comment("Number of input filter slots displayed in a row").defineInRange("inputFilterSlotsInRow", 4, 1, 6);

@@ -8,7 +8,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ComponentItemStacksHandler;
@@ -46,7 +46,7 @@ public class JukeboxUpgradeWrapper extends UpgradeWrapperBase<JukeboxUpgradeWrap
 	protected JukeboxUpgradeWrapper(IStorageWrapper storageWrapper, ItemStack upgrade, Consumer<ItemStack> upgradeSaveHandler) {
 		super(storageWrapper, upgrade, upgradeSaveHandler);
 		if (upgrade.has(DataComponents.CONTAINER)) {
-			upgrade.set(ModCoreDataComponents.LENIENT_CONTAINER, upgrade.get(DataComponents.CONTAINER));
+			upgrade.set(ModCoreDataComponents.LENIENT_CONTAINER.get(), upgrade.get(DataComponents.CONTAINER));
 		}
 		upgrade.remove(DataComponents.CONTAINER);
 		discInventory = new ComponentItemStacksHandler(upgrade, ModCoreDataComponents.LENIENT_CONTAINER.get(), upgradeItem.getNumberOfSlots()) {
@@ -65,30 +65,30 @@ public class JukeboxUpgradeWrapper extends UpgradeWrapperBase<JukeboxUpgradeWrap
 			}
 
 			@Override
-			public boolean isValid(int slot, ItemResource resource) {
-				return resource.isEmpty() || DiscHandlerRegistry.isSupported(resource.toStack());
+			public boolean isValid(int slot, ItemVariant resource) {
+				return resource.isBlank() || DiscHandlerRegistry.isSupported(resource.toStack());
 			}
 		};
-		isPlaying = upgrade.getOrDefault(ModCoreDataComponents.IS_PLAYING, false);
+		isPlaying = upgrade.getOrDefault(ModCoreDataComponents.IS_PLAYING.get(), false);
 	}
 
 	public boolean isShuffleEnabled() {
-		return upgrade.getOrDefault(ModCoreDataComponents.SHUFFLE, false);
+		return upgrade.getOrDefault(ModCoreDataComponents.SHUFFLE.get(), false);
 	}
 
 	public void setShuffleEnabled(boolean shuffleEnabled) {
-		upgrade.set(ModCoreDataComponents.SHUFFLE, shuffleEnabled);
+		upgrade.set(ModCoreDataComponents.SHUFFLE.get(), shuffleEnabled);
 		save();
 
 		initPlaylist(true);
 	}
 
 	public RepeatMode getRepeatMode() {
-		return upgrade.getOrDefault(ModCoreDataComponents.REPEAT_MODE, RepeatMode.NO);
+		return upgrade.getOrDefault(ModCoreDataComponents.REPEAT_MODE.get(), RepeatMode.NO);
 	}
 
 	public void setRepeatMode(RepeatMode repeatMode) {
-		upgrade.set(ModCoreDataComponents.REPEAT_MODE, repeatMode);
+		upgrade.set(ModCoreDataComponents.REPEAT_MODE.get(), repeatMode);
 		save();
 	}
 
@@ -97,11 +97,11 @@ public class JukeboxUpgradeWrapper extends UpgradeWrapperBase<JukeboxUpgradeWrap
 	}
 
 	public int getDiscSlotActive() {
-		return upgrade.getOrDefault(ModCoreDataComponents.DISC_SLOT_ACTIVE, -1);
+		return upgrade.getOrDefault(ModCoreDataComponents.DISC_SLOT_ACTIVE.get(), -1);
 	}
 
 	private void setDiscSlotActive(int discSlotActive) {
-		upgrade.set(ModCoreDataComponents.DISC_SLOT_ACTIVE, discSlotActive);
+		upgrade.set(ModCoreDataComponents.DISC_SLOT_ACTIVE.get(), discSlotActive);
 		save();
 	}
 
@@ -164,7 +164,7 @@ public class JukeboxUpgradeWrapper extends UpgradeWrapperBase<JukeboxUpgradeWrap
 				handler.playDisc(serverLevel, posPlaying, storageUuid, disc, onFinishedCallback);
 			}
 			handler.getMusicLengthInTicks(disc, level)
-					.ifPresent(lengthInTicks -> upgrade.set(ModCoreDataComponents.DISC_FINISH_TIME, level.getGameTime() + lengthInTicks));
+					.ifPresent(lengthInTicks -> upgrade.set(ModCoreDataComponents.DISC_FINISH_TIME.get(), level.getGameTime() + lengthInTicks));
 		}));
 		setIsPlaying(true);
 	}
@@ -181,7 +181,7 @@ public class JukeboxUpgradeWrapper extends UpgradeWrapperBase<JukeboxUpgradeWrap
 
 	private void setIsPlaying(boolean playing) {
 		isPlaying = playing;
-		upgrade.set(ModCoreDataComponents.IS_PLAYING, playing);
+		upgrade.set(ModCoreDataComponents.IS_PLAYING.get(), playing);
 		if (isPlaying) {
 			storageWrapper.getRenderDataHandler().setUpgradeClientData(JukeboxUpgradeClientData.TYPE, new JukeboxUpgradeClientData(true));
 		} else {
@@ -206,7 +206,7 @@ public class JukeboxUpgradeWrapper extends UpgradeWrapperBase<JukeboxUpgradeWrap
 		levelPlaying = null;
 		posPlaying = null;
 		setIsPlaying(false);
-		upgrade.remove(ModCoreDataComponents.DISC_FINISH_TIME);
+		upgrade.remove(ModCoreDataComponents.DISC_FINISH_TIME.get());
 		setDiscSlotActive(-1);
 		playlist.clear();
 		history.clear();
@@ -317,6 +317,6 @@ public class JukeboxUpgradeWrapper extends UpgradeWrapperBase<JukeboxUpgradeWrap
 	}
 
 	public long getDiscFinishTime() {
-		return upgrade.getOrDefault(ModCoreDataComponents.DISC_FINISH_TIME, 0L);
+		return upgrade.getOrDefault(ModCoreDataComponents.DISC_FINISH_TIME.get(), 0L);
 	}
 }

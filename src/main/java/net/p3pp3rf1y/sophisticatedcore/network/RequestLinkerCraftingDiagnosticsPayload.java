@@ -8,8 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.Slot;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.ICraftingContainer;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
@@ -30,27 +29,25 @@ public record RequestLinkerCraftingDiagnosticsPayload(int containerId) implement
 		return TYPE;
 	}
 
-	public static void handlePayload(RequestLinkerCraftingDiagnosticsPayload payload, IPayloadContext context) {
-		context.enqueueWork(() -> {
-			if (!(context.player() instanceof ServerPlayer player) || player.containerMenu.containerId != payload.containerId) {
-				return;
-			}
+	public static void handlePayload(RequestLinkerCraftingDiagnosticsPayload payload, ServerPlayNetworking.Context context) {
+		if (!(context.player() instanceof ServerPlayer player) || player.containerMenu.containerId != payload.containerId) {
+			return;
+		}
 
-			Map<Container, List<Slot>> craftingSlots = new IdentityHashMap<>();
-			for (Slot slot : player.containerMenu.slots) {
-				if (slot.container instanceof CraftingContainer) {
-					craftingSlots.computeIfAbsent(slot.container, ignored -> new ArrayList<>()).add(slot);
-				}
+		Map<Container, List<Slot>> craftingSlots = new IdentityHashMap<>();
+		for (Slot slot : player.containerMenu.slots) {
+			if (slot.container instanceof CraftingContainer) {
+				craftingSlots.computeIfAbsent(slot.container, ignored -> new ArrayList<>()).add(slot);
 			}
+		}
 
-			List<SyncLinkerCraftingDiagnosticsPayload.Diagnostic> diagnostics = new ArrayList<>();
-			craftingSlots.forEach((container, slots) -> addDiagnostic(player, container, slots, diagnostics));
-			if (player.containerMenu instanceof StorageContainerMenuBase<?> storageContainer) {
-				storageContainer.getUpgradeContainers().values().stream().filter(ICraftingContainer.class::isInstance).map(ICraftingContainer.class::cast)
-						.forEach(container -> addDiagnostic(player, container.getCraftMatrix(), container.getRecipeSlots(), diagnostics));
-			}
-			PacketDistributor.sendToPlayer(player, new SyncLinkerCraftingDiagnosticsPayload(payload.containerId, diagnostics));
-		});
+		List<SyncLinkerCraftingDiagnosticsPayload.Diagnostic> diagnostics = new ArrayList<>();
+		craftingSlots.forEach((container, slots) -> addDiagnostic(player, container, slots, diagnostics));
+		if (player.containerMenu instanceof StorageContainerMenuBase<?> storageContainer) {
+			storageContainer.getUpgradeContainers().values().stream().filter(ICraftingContainer.class::isInstance).map(ICraftingContainer.class::cast)
+					.forEach(container -> addDiagnostic(player, container.getCraftMatrix(), container.getRecipeSlots(), diagnostics));
+		}
+		ServerPlayNetworking.send(player, new SyncLinkerCraftingDiagnosticsPayload(payload.containerId, diagnostics));
 	}
 
 	private static void addDiagnostic(ServerPlayer player, Container craftingContainer, List<Slot> slots,

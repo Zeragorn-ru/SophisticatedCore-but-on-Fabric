@@ -2,7 +2,7 @@ package net.p3pp3rf1y.sophisticatedcore.inventory;
 
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.util.SlotValueMap;
@@ -447,7 +447,7 @@ public class InventoryHandlerSlotTracker implements ISlotTracker {
 	}
 
 	private boolean isPartiallyFilled(InventoryHandler itemHandler, int slot, ItemStack stack) {
-		return stack.getCount() < itemHandler.getCapacityNoInit(slot, ItemResource.of(stack));
+		return stack.getCount() < itemHandler.getCapacityNoInit(slot, ItemVariant.of(stack));
 	}
 
 	@Override

@@ -1,15 +1,15 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades;
 
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 
 public interface IInsertResponseUpgrade {
-	default int onBeforeInsert(InventoryHandler inventoryHandler, ItemResource resource, int amount) {
+	default int onBeforeInsert(InventoryHandler inventoryHandler, ItemVariant resource, int amount) {
 		return 0;
 	}
 
-	default int onBeforeInsert(InventoryHandler inventoryHandler, int slot, ItemResource resource, int amount) {
+	default int onBeforeInsert(InventoryHandler inventoryHandler, int slot, ItemVariant resource, int amount) {
 		return 0;
 	}
 

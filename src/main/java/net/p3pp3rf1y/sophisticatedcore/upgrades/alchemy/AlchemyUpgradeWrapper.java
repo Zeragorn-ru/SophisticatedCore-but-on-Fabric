@@ -30,9 +30,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.util.ObfuscationReflectionHelper;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
@@ -48,6 +47,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -69,7 +69,7 @@ public class AlchemyUpgradeWrapper extends UpgradeWrapperBase<AlchemyUpgradeWrap
 	}
 
 	public List<AlchemyFilterAttribute> getFilterAttributes() {
-		return upgrade.getOrDefault(ModCoreDataComponents.ALCHEMY_FILTER_ATTRIBUTES, getEmptyAttributes());
+		return upgrade.getOrDefault(ModCoreDataComponents.ALCHEMY_FILTER_ATTRIBUTES.get(), getEmptyAttributes());
 	}
 
 	private List<AlchemyFilterAttribute> getEmptyAttributes() {
@@ -112,7 +112,7 @@ public class AlchemyUpgradeWrapper extends UpgradeWrapperBase<AlchemyUpgradeWrap
 	}
 
 	private void setUpgradeStackAlchemyAttributes(List<AlchemyFilterAttribute> attributes) {
-		upgrade.set(ModCoreDataComponents.ALCHEMY_FILTER_ATTRIBUTES, attributes instanceof ImmutableList ? attributes : ImmutableList.copyOf(attributes));
+		upgrade.set(ModCoreDataComponents.ALCHEMY_FILTER_ATTRIBUTES.get(), attributes instanceof ImmutableList ? attributes : ImmutableList.copyOf(attributes));
 	}
 
 	@Override
@@ -132,7 +132,7 @@ public class AlchemyUpgradeWrapper extends UpgradeWrapperBase<AlchemyUpgradeWrap
 				stackBeingAplied = ItemStack.EMPTY;
 				applyingToEntity = null;
 				defBeingApplied = null;
-				InventoryHelper.insert(storageWrapper.getInventoryForUpgradeProcessing(), ItemResource.of(remainingStack), remainingStack.getCount());
+				InventoryHelper.insert(storageWrapper.getInventoryForUpgradeProcessing(), ItemVariant.of(remainingStack), remainingStack.getCount());
 				nextCheckTime = level.getGameTime() + CHECK_INTERVAL;
 			} else if (shouldTriggerItemUseEffects()) {
 				triggerItemUseEffects();
@@ -182,7 +182,7 @@ public class AlchemyUpgradeWrapper extends UpgradeWrapperBase<AlchemyUpgradeWrap
 		}
 		consumable.emitParticlesAndSounds(applyingToEntity.getRandom(), applyingToEntity, stackBeingAplied, 5);
 		if (applyingToEntity instanceof ServerPlayer serverPlayer) {
-			PacketDistributor.sendToPlayer(serverPlayer, new EmitConsumableClientParticlesAndSoundsPayload(stackBeingAplied));
+			ServerPlayNetworking.send(serverPlayer, new EmitConsumableClientParticlesAndSoundsPayload(stackBeingAplied));
 		}
 	}
 
@@ -264,7 +264,7 @@ public class AlchemyUpgradeWrapper extends UpgradeWrapperBase<AlchemyUpgradeWrap
 				}, (stack, filter, matchAllEffects, matchEffectDuration, matchEffectAmplifier) -> ItemStack.isSameItemSameComponents(filter, stack),
 				ItemStack::getUseDuration, (stack, livingEntity) -> {
 					if (livingEntity instanceof ZombieVillager zombieVillager && zombieVillager.hasEffect(MobEffects.WEAKNESS)) {
-						zombieVillager.startConverting(null, livingEntity.level().getRandom().nextInt(2401) + 3600);
+						startConverting(zombieVillager, livingEntity.level().getRandom().nextInt(2401) + 3600);
 						return ItemStack.EMPTY;
 					}
 
@@ -321,7 +321,9 @@ public class AlchemyUpgradeWrapper extends UpgradeWrapperBase<AlchemyUpgradeWrap
 		return false;
 	}
 
-	private static final Method ON_HIT = ObfuscationReflectionHelper.findMethod(AbstractThrownPotion.class, "onHit", HitResult.class);
+	private static final Method ON_HIT = findDeclaredMethod(AbstractThrownPotion.class, "onHit", HitResult.class);
+	// TODO(port: classtweaker): ZombieVillager#startConverting is private in 26.2
+	private static final Method START_CONVERTING = findDeclaredMethod(ZombieVillager.class, "startConverting", UUID.class, int.class);
 
 	private static void onHit(AbstractThrownPotion thrownPotion, EntityHitResult entityHitResult) {
 		try {
@@ -492,38 +494,38 @@ public class AlchemyUpgradeWrapper extends UpgradeWrapperBase<AlchemyUpgradeWrap
 	}
 
 	public void setMatchAllEffects(boolean matchAllEffects) {
-		upgrade.set(ModCoreDataComponents.MATCH_ALL_EFFECTS, matchAllEffects);
+		upgrade.set(ModCoreDataComponents.MATCH_ALL_EFFECTS.get(), matchAllEffects);
 		save();
 	}
 
 	public boolean shouldMatchAllEffects() {
-		return upgrade.getOrDefault(ModCoreDataComponents.MATCH_ALL_EFFECTS, true);
+		return upgrade.getOrDefault(ModCoreDataComponents.MATCH_ALL_EFFECTS.get(), true);
 	}
 
 	public boolean shouldMatchEffectDuration() {
-		return upgrade.getOrDefault(ModCoreDataComponents.MATCH_EFFECT_DURATION, true);
+		return upgrade.getOrDefault(ModCoreDataComponents.MATCH_EFFECT_DURATION.get(), true);
 	}
 
 	public void setMatchEffectDuration(boolean matchEffectDuration) {
-		upgrade.set(ModCoreDataComponents.MATCH_EFFECT_DURATION, matchEffectDuration);
+		upgrade.set(ModCoreDataComponents.MATCH_EFFECT_DURATION.get(), matchEffectDuration);
 		save();
 	}
 
 	public boolean shouldMatchEffectAmplifier() {
-		return upgrade.getOrDefault(ModCoreDataComponents.MATCH_EFFECT_AMPLIFIER, true);
+		return upgrade.getOrDefault(ModCoreDataComponents.MATCH_EFFECT_AMPLIFIER.get(), true);
 	}
 
 	public void setMatchEffectAmplifier(boolean matchEffectAmplifier) {
-		upgrade.set(ModCoreDataComponents.MATCH_EFFECT_AMPLIFIER, matchEffectAmplifier);
+		upgrade.set(ModCoreDataComponents.MATCH_EFFECT_AMPLIFIER.get(), matchEffectAmplifier);
 		save();
 	}
 
 	public EntityMatch getEntityMatch() {
-		return upgrade.getOrDefault(ModCoreDataComponents.ENTITY_MATCH, EntityMatch.PLAYERS_AND_ENTITIES);
+		return upgrade.getOrDefault(ModCoreDataComponents.ENTITY_MATCH.get(), EntityMatch.PLAYERS_AND_ENTITIES);
 	}
 
 	public void setEntityMatch(EntityMatch entityMatch) {
-		upgrade.set(ModCoreDataComponents.ENTITY_MATCH, entityMatch);
+		upgrade.set(ModCoreDataComponents.ENTITY_MATCH.get(), entityMatch);
 		save();
 	}
 
@@ -565,11 +567,11 @@ public class AlchemyUpgradeWrapper extends UpgradeWrapperBase<AlchemyUpgradeWrap
 		}
 
 		@Override
-		public boolean isValid(int index, ItemResource resource) {
-			return resource.isEmpty() || (doesNotContain(resource) && isValidAlchemyItem(resource.toStack()));
+		public boolean isValid(int index, ItemVariant resource) {
+			return resource.isBlank() || (doesNotContain(resource) && isValidAlchemyItem(resource.toStack()));
 		}
 
-		private boolean doesNotContain(ItemResource resource) {
+		private boolean doesNotContain(ItemVariant resource) {
 			return !InventoryHelper.hasItem(this, s -> s.equals(resource));
 		}
 
@@ -578,6 +580,25 @@ public class AlchemyUpgradeWrapper extends UpgradeWrapperBase<AlchemyUpgradeWrap
 				setStackInSlot(slot, filterAttributes.get(slot).filter().copy());
 			}
 			updateEmptyFilters();
+		}
+	}
+
+	private static void startConverting(ZombieVillager zombieVillager, int conversionTime) {
+		try {
+			START_CONVERTING.invoke(zombieVillager, null, conversionTime);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException("Could not start zombie villager conversion", e);
+		}
+	}
+
+	// TODO(port): was ObfuscationReflectionHelper; names are unobfuscated in 26.2 so plain reflection is used
+	private static Method findDeclaredMethod(Class<?> owner, String name, Class<?>... parameterTypes) {
+		try {
+			Method method = owner.getDeclaredMethod(name, parameterTypes);
+			method.setAccessible(true);
+			return method;
+		} catch (NoSuchMethodException e) {
+			throw new IllegalStateException("Could not find " + owner.getSimpleName() + "#" + name, e);
 		}
 	}
 }

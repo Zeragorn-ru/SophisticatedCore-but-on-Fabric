@@ -48,7 +48,7 @@ public class EnderLinkerClearRecipe extends CustomRecipe {
 
 	public static void clearPendingCraftClaim(ServerLevel level, Container inventory) {
 		ItemStack linker = getLinker(inventory.getContainerSize(), inventory::getItem);
-		EnderLinkPendingCraftData pendingCraft = linker.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
+		EnderLinkPendingCraftData pendingCraft = linker.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
 		if (pendingCraft == null) {
 			return;
 		}

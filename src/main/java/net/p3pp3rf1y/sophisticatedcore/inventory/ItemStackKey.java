@@ -1,7 +1,7 @@
 package net.p3pp3rf1y.sophisticatedcore.inventory;
 
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -10,13 +10,13 @@ public final class ItemStackKey {
 	private final ItemStack stack;
 
 	private static final Map<ItemStack, ItemStackKey> CACHE = new ConcurrentHashMap<>();
-	private static final Map<ItemResource, ItemStackKey> RESOURCE_CACHE = new ConcurrentHashMap<>();
+	private static final Map<ItemVariant, ItemStackKey> RESOURCE_CACHE = new ConcurrentHashMap<>();
 
 	public static ItemStackKey of(ItemStack stack) {
 		return CACHE.computeIfAbsent(stack, ItemStackKey::new);
 	}
 
-	public static ItemStackKey of(ItemResource resource) {
+	public static ItemStackKey of(ItemVariant resource) {
 		return RESOURCE_CACHE.computeIfAbsent(resource, r -> of(r.toStack()));
 	}
 
@@ -31,8 +31,8 @@ public final class ItemStackKey {
 		CACHE.clear();
 	}
 
-	public ItemResource toResource() {
-		return ItemResource.of(stack);
+	public ItemVariant toResource() {
+		return ItemVariant.of(stack);
 	}
 
 	@Override

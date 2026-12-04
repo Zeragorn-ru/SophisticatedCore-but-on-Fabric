@@ -1,5 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
@@ -164,7 +165,7 @@ public class FilterLogicContainerBase<T extends FilterLogic, S extends Slot> {
 		serverUpdater.sendDataToServer(() -> {
 			CompoundTag tag = new CompoundTag();
 			tag.putBoolean(dataId, value);
-			tag.putString(DATA_COMPONENT_KEY, filterLogic.get().getAttributesComponent().getKey().identifier().toString());
+			tag.putString(DATA_COMPONENT_KEY, BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(filterLogic.get().getAttributesComponent().get()).toString());
 			return tag;
 		});
 	}
@@ -172,7 +173,7 @@ public class FilterLogicContainerBase<T extends FilterLogic, S extends Slot> {
 	protected void sendDataToServer(Supplier<CompoundTag> dataSupplier) {
 		serverUpdater.sendDataToServer(() -> {
 			CompoundTag tag = dataSupplier.get();
-			tag.putString(DATA_COMPONENT_KEY, filterLogic.get().getAttributesComponent().getKey().identifier().toString());
+			tag.putString(DATA_COMPONENT_KEY, BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(filterLogic.get().getAttributesComponent().get()).toString());
 			return tag;
 		});
 	}
@@ -242,7 +243,7 @@ public class FilterLogicContainerBase<T extends FilterLogic, S extends Slot> {
 
 	protected boolean isDifferentFilterLogicsData(CompoundTag data) {
 		return data.contains(DATA_COMPONENT_KEY)
-				&& !filterLogic.get().getAttributesComponent().getKey().identifier().toString().equals(data.getStringOr(DATA_COMPONENT_KEY, ""));
+				&& !BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(filterLogic.get().getAttributesComponent().get()).toString().equals(data.getStringOr(DATA_COMPONENT_KEY, ""));
 	}
 
 	public class TagSelectionSlot extends Slot implements IFilterSlot {
@@ -284,7 +285,7 @@ public class FilterLogicContainerBase<T extends FilterLogic, S extends Slot> {
 			return stack;
 		}
 
-		@Override
+		// TODO(port): isSameInventory is not a vanilla 26.2 Slot method; kept as a plain method
 		public boolean isSameInventory(Slot other) {
 			return false;
 		}

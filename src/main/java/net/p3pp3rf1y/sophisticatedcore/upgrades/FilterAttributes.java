@@ -151,7 +151,7 @@ public record FilterAttributes(Set<TagKey<Item>> tagKeys, boolean isAllowList, b
 		}
 
 		public CopyBuilder setFilterItem(int slot, ItemStack filterItem) {
-			NonNullList<ItemStack> items = NonNullList.withSize(Math.max(slot + 1, filterItems.getSlots()), ItemStack.EMPTY);
+			NonNullList<ItemStack> items = NonNullList.withSize(Math.max(slot + 1, (int) filterItems.allItemsCopyStream().count()), ItemStack.EMPTY);
 			filterItems.copyInto(items);
 			items.set(slot, filterItem);
 			filterItems = ItemContainerContents.fromItems(items);

@@ -65,10 +65,17 @@ sourceSets.main.java {
     exclude 'net/p3pp3rf1y/sophisticatedcore/compat/reliquary/**'
     exclude 'net/p3pp3rf1y/sophisticatedcore/compat/sawmill/**'
     exclude 'net/p3pp3rf1y/sophisticatedcore/compat/trashslot/**'
+    exclude 'net/p3pp3rf1y/sophisticatedcore/mixin/create/**'
+    exclude 'net/p3pp3rf1y/sophisticatedcore/data/**' // TODO(port): datagen needs Fabric conditions/providers
+}
+
+loom {
+    accessWidenerPath = file('src/main/resources/sophisticatedcore.classtweaker')
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    compileOnly "com.google.code.findbugs:jsr305:3.0.2"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 

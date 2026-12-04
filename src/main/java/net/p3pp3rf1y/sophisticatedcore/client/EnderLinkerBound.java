@@ -8,7 +8,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.EnderLinkerItem;
 
-import javax.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public record EnderLinkerBound() implements ConditionalItemModelProperty {
 	public static final MapCodec<EnderLinkerBound> MAP_CODEC = MapCodec.unit(new EnderLinkerBound());

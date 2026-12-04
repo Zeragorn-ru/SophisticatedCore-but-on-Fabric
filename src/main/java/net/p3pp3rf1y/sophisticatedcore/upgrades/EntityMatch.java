@@ -5,7 +5,6 @@ import com.mojang.serialization.Codec;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.StringRepresentable;
-import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 
 import java.util.Locale;
 import java.util.Map;
@@ -14,7 +13,7 @@ public enum EntityMatch implements StringRepresentable {
 	PLAYERS, PLAYERS_AND_ENTITIES, ENTITIES;
 
 	public static final Codec<EntityMatch> CODEC = StringRepresentable.fromEnum(EntityMatch::values);
-	public static final StreamCodec<FriendlyByteBuf, EntityMatch> STREAM_CODEC = NeoForgeStreamCodecs.enumCodec(EntityMatch.class);
+	public static final StreamCodec<FriendlyByteBuf, EntityMatch> STREAM_CODEC = StreamCodec.of(FriendlyByteBuf::writeEnum, buf -> buf.readEnum(EntityMatch.class));
 
 	@Override
 	public String getSerializedName() {

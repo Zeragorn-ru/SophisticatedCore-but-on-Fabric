@@ -3,7 +3,8 @@ package net.p3pp3rf1y.sophisticatedcore.upgrades.voiding;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.UpgradeSettingsTab;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ButtonDefinition;
@@ -62,7 +63,7 @@ public class VoidUpgradeTab extends UpgradeSettingsTab<VoidUpgradeContainer> {
 		filterLogicControl.moveSlotsToView();
 	}
 
-	public void setFluidFilter(int slot, FluidStack fluid) {
+	public void setFluidFilter(int slot, ResourceAmount<FluidVariant> fluid) {
 		getContainer().getFluidFilterContainer().setFluid(slot, fluid);
 	}
 

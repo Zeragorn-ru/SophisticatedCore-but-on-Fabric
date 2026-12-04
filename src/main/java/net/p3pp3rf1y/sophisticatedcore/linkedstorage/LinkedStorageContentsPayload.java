@@ -9,7 +9,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.client.render.ClientStorageContentsTooltipBase;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SortBy;
@@ -63,7 +63,7 @@ public record LinkedStorageContentsPayload(UUID groupId, long revision, Containe
 				profile.inventorySlots(), profile.upgradeSlots(), profile.columnsTaken(), contents.getSortBy(), hostDescriptor);
 	}
 
-	public static void handlePayload(LinkedStorageContentsPayload payload, IPayloadContext context) {
+	public static void handlePayload(LinkedStorageContentsPayload payload, ClientPlayNetworking.Context context) {
 		ClientLinkedStorageContents.updateHostDescriptor(payload.groupId, payload.hostDescriptor);
 		ClientLinkedStorageContents.updateContents(payload.groupId, payload.revision, payload.contents, payload.groupName, payload.inventorySlots,
 				payload.upgradeSlots, payload.columnsTaken, payload.sortBy);

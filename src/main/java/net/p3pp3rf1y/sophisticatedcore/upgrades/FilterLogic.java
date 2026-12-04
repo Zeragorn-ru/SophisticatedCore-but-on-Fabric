@@ -9,8 +9,8 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.p3pp3rf1y.sophisticatedcore.util.FilterItemStackHandler;
 import net.p3pp3rf1y.sophisticatedcore.util.InventoryHelper;
 import net.p3pp3rf1y.sophisticatedcore.util.ItemStackHelper;
@@ -21,13 +21,14 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class FilterLogic {
 	protected final ItemStack upgrade;
 	protected final Consumer<ItemStack> saveHandler;
-	protected final DeferredHolder<DataComponentType<?>, DataComponentType<FilterAttributes>> filterAttributesComponent;
+	protected final Supplier<DataComponentType<FilterAttributes>> filterAttributesComponent;
 	private final int defaultFilterSlotCount;
 	private final Predicate<ItemStack> isItemValid;
 	@Nullable
@@ -40,12 +41,12 @@ public class FilterLogic {
 	private FilterAttributes emptyAttributes = null;
 
 	public FilterLogic(ItemStack upgrade, Consumer<ItemStack> saveHandler, int defaultFilterSlotCount,
-			DeferredHolder<DataComponentType<?>, DataComponentType<FilterAttributes>> filterAttributesComponent) {
+			Supplier<DataComponentType<FilterAttributes>> filterAttributesComponent) {
 		this(upgrade, saveHandler, defaultFilterSlotCount, s -> true, filterAttributesComponent);
 	}
 
 	public FilterLogic(ItemStack upgrade, Consumer<ItemStack> saveHandler, int defaultFilterSlotCount, Predicate<ItemStack> isItemValid,
-			DeferredHolder<DataComponentType<?>, DataComponentType<FilterAttributes>> filterAttributesComponent) {
+			Supplier<DataComponentType<FilterAttributes>> filterAttributesComponent) {
 		this.upgrade = upgrade;
 		this.saveHandler = saveHandler;
 		this.filterAttributesComponent = filterAttributesComponent;
@@ -60,7 +61,7 @@ public class FilterLogic {
 	public ObservableFilterItemStackHandler getFilterHandler() {
 		if (filterHandler == null) {
 			ItemContainerContents filterItemContents = getAttributes().filterItems();
-			NonNullList<ItemStack> filterItems = NonNullList.withSize(filterItemContents.getSlots(), ItemStack.EMPTY);
+			NonNullList<ItemStack> filterItems = NonNullList.withSize((int) filterItemContents.allItemsCopyStream().count(), ItemStack.EMPTY);
 			filterItemContents.copyInto(filterItems);
 
 			int filterSlotCount = Math.max(filterItems.size(), defaultFilterSlotCount);
@@ -97,9 +98,9 @@ public class FilterLogic {
 		}
 	}
 
-	public boolean matchesFilter(ItemResource resource) {
+	public boolean matchesFilter(ItemVariant resource) {
 		return matchesFilter(resource.getItem().builtInRegistryHolder().tags(), resource.getItem(), resource.getOrDefault(DataComponents.DAMAGE, 0),
-				resource.isEmpty(), resource.getComponents());
+				resource.isBlank(), resource.getComponents());
 	}
 
 	private boolean isTagMatch(Stream<TagKey<Item>> tags) {
@@ -130,7 +131,7 @@ public class FilterLogic {
 	}
 
 	protected FilterAttributes getAttributes() {
-		return upgrade.getOrDefault(filterAttributesComponent, getEmptyAttributes());
+		return upgrade.getOrDefault(filterAttributesComponent.get(), getEmptyAttributes());
 	}
 
 	private FilterAttributes getEmptyAttributes() {
@@ -142,12 +143,12 @@ public class FilterLogic {
 	}
 
 	protected void setAttributes(Function<FilterAttributes, FilterAttributes> setter) {
-		upgrade.set(filterAttributesComponent, setter.apply(getAttributes()));
+		upgrade.set(filterAttributesComponent.get(), setter.apply(getAttributes()));
 	}
 
 	public void setAllowByDefault(boolean allowListDefault) {
 		this.allowListDefault = allowListDefault;
-		if (!upgrade.has(filterAttributesComponent)) {
+		if (!upgrade.has(filterAttributesComponent.get())) {
 			emptyAttributes = null;
 		}
 	}
@@ -260,7 +261,7 @@ public class FilterLogic {
 		save();
 	}
 
-	public DeferredHolder<DataComponentType<?>, DataComponentType<FilterAttributes>> getAttributesComponent() {
+	public Supplier<DataComponentType<FilterAttributes>> getAttributesComponent() {
 		return filterAttributesComponent;
 	}
 
@@ -284,11 +285,11 @@ public class FilterLogic {
 		}
 
 		@Override
-		public boolean isValid(int slot, ItemResource resource) {
-			return resource.isEmpty() || (doesNotContain(resource) && isItemValid.test(resource.toStack()));
+		public boolean isValid(int slot, ItemVariant resource) {
+			return resource.isBlank() || (doesNotContain(resource) && isItemValid.test(resource.toStack()));
 		}
 
-		private boolean doesNotContain(ItemResource resource) {
+		private boolean doesNotContain(ItemVariant resource) {
 			return !InventoryHelper.hasItem(this, s -> s.equals(resource));
 		}
 
@@ -296,7 +297,7 @@ public class FilterLogic {
 			for (int slot = 0; slot < filterItems.size(); slot++) {
 				ItemStack filterStack = filterItems.get(slot);
 				if (!filterStack.isEmpty()) {
-					set(slot, ItemResource.of(filterStack), 1);
+					set(slot, ItemVariant.of(filterStack), 1);
 				}
 			}
 			updateEmptyFilters();

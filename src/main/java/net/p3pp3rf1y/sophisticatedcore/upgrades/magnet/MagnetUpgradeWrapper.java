@@ -14,17 +14,18 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.EventHooks;
-import net.neoforged.neoforge.event.level.LevelEvent;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
+import net.minecraft.server.level.ServerLevel;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.init.ModFluids;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.*;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.tank.TankContainerHandler;
 import net.p3pp3rf1y.sophisticatedcore.util.XpHelper;
 import org.jspecify.annotations.Nullable;
 
@@ -46,18 +47,20 @@ public class MagnetUpgradeWrapper extends UpgradeWrapperBase<MagnetUpgradeWrappe
 
 	private static long nextTickTime = Long.MIN_VALUE;
 
-	public static void globalPostTick(LevelTickEvent.Pre event) {
-		if (event.getLevel().isClientSide()) {
-			return;
-		}
+	public static void register() {
+		ServerTickEvents.START_LEVEL_TICK.register(MagnetUpgradeWrapper::globalPostTick);
+		// TODO(port): Fabric has no per-level unload event in this API version; the reset runs when the server stops.
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> onWorldUnload());
+	}
 
-		long gameTime = event.getLevel().getGameTime();
+	public static void globalPostTick(ServerLevel level) {
+		long gameTime = level.getGameTime();
 		if (gameTime > nextTickTime) {
 			nextTickTime = gameTime + COOLDOWN_TICKS;
 		}
 	}
 
-	public static void onWorldUnload(LevelEvent.Unload evt) {
+	public static void onWorldUnload() {
 		nextTickTime = Long.MIN_VALUE;
 	}
 
@@ -90,12 +93,12 @@ public class MagnetUpgradeWrapper extends UpgradeWrapperBase<MagnetUpgradeWrappe
 	}
 
 	@Override
-	public int pickup(Level level, ItemResource resource, int amount, TransactionContext tx) {
+	public int pickup(Level level, ItemVariant resource, int amount, TransactionContext tx) {
 		if (!shouldPickupItems() || !filterLogic.matchesFilter(resource)) {
 			return 0;
 		}
 
-		return storageWrapper.getInventoryForUpgradeProcessing().insert(resource, amount, tx);
+		return (int) storageWrapper.getInventoryForUpgradeProcessing().insert(resource, amount, tx);
 	}
 
 	@Override
@@ -115,7 +118,7 @@ public class MagnetUpgradeWrapper extends UpgradeWrapperBase<MagnetUpgradeWrappe
 
 	private boolean canFillStorageWithXp() {
 		return storageWrapper.getFluidHandler().map(fluidHandler -> {
-			try (Transaction tx = Transaction.openRoot()) {
+			try (Transaction tx = Transaction.openOuter()) {
 				return fluidHandler.insert(ModFluids.EXPERIENCE_TAG, 1, ModFluids.XP_STILL.get(), tx) > 0;
 			}
 		}).orElse(false);
@@ -138,11 +141,11 @@ public class MagnetUpgradeWrapper extends UpgradeWrapperBase<MagnetUpgradeWrappe
 	}
 
 	private boolean tryToFillTank(ExperienceOrb xpOrb, @Nullable Entity entity, Level level) {
-		int amountToTransfer = XpHelper.experienceToLiquid(xpOrb.getValue());
+		long amountToTransfer = (long) XpHelper.experienceToLiquid(xpOrb.getValue()) * TankContainerHandler.MILLIBUCKET;
 
 		return storageWrapper.getFluidHandler().map(fluidHandler -> {
-			int amountAdded;
-			try (Transaction tx = Transaction.openRoot()) {
+			long amountAdded;
+			try (Transaction tx = Transaction.openOuter()) {
 				amountAdded = fluidHandler.insert(ModFluids.EXPERIENCE_TAG, amountToTransfer, ModFluids.XP_STILL.get(), tx);
 				if (amountAdded > 0) {
 					tx.commit();
@@ -151,7 +154,7 @@ public class MagnetUpgradeWrapper extends UpgradeWrapperBase<MagnetUpgradeWrappe
 
 			if (amountAdded > 0) {
 				Vec3 pos = xpOrb.position();
-				xpOrb.setValue(0);
+				// TODO(port: classtweaker): ExperienceOrb.setValue is private in vanilla; the orb is discarded right after, so zeroing it is not needed here.
 				xpOrb.discard();
 
 				Player player = entity instanceof Player ? (Player) entity : null;
@@ -162,7 +165,8 @@ public class MagnetUpgradeWrapper extends UpgradeWrapperBase<MagnetUpgradeWrappe
 
 				if (amountToTransfer > amountAdded) {
 					level.addFreshEntity(
-							new ExperienceOrb(level, pos.x(), pos.y(), pos.z(), (int) XpHelper.liquidToExperience(amountToTransfer - amountAdded)));
+							new ExperienceOrb(level, pos.x(), pos.y(), pos.z(),
+									(int) XpHelper.liquidToExperience((int) ((amountToTransfer - amountAdded) / TankContainerHandler.MILLIBUCKET))));
 				}
 				return true;
 			}
@@ -222,7 +226,8 @@ public class MagnetUpgradeWrapper extends UpgradeWrapperBase<MagnetUpgradeWrappe
 			return true;
 		}
 
-		CompoundTag data = pickedUpEntity.getPersistentData();
+		// TODO(port): NeoForge Entity.getPersistentData has no Fabric equivalent; the prevent-remote-movement tags are never seen.
+		CompoundTag data = new CompoundTag();
 		return entity instanceof Player
 				? data.contains(PREVENT_REMOTE_MOVEMENT)
 				: data.contains(PREVENT_REMOTE_MOVEMENT) && !data.contains(ALLOW_MACHINE_MOVEMENT);
@@ -232,20 +237,20 @@ public class MagnetUpgradeWrapper extends UpgradeWrapperBase<MagnetUpgradeWrappe
 		ItemStack stack = itemEntity.getItem();
 		ItemStack originalStack = stack.copy();
 		Item item = stack.getItem();
-		ItemResource resource = ItemResource.of(stack);
+		ItemVariant resource = ItemVariant.of(stack);
 
-		int pickedUpCount;
-		try (Transaction tx = Transaction.openRoot()) {
+		long pickedUpCount;
+		try (Transaction tx = Transaction.openOuter()) {
 			pickedUpCount = storageWrapper.getInventoryForUpgradeProcessing().insert(resource, stack.getCount(), tx);
 			if (pickedUpCount == 0) {
 				return false;
 			}
 			tx.commit();
 		}
-		itemEntity.setItem(resource.toStack(originalStack.getCount() - pickedUpCount));
+		itemEntity.setItem(resource.toStack((int) (originalStack.getCount() - pickedUpCount)));
 		if (player != null) {
-			EventHooks.fireItemPickupPost(itemEntity, player, originalStack);
-			player.awardStat(Stats.ITEM_PICKED_UP.get(item), pickedUpCount);
+			// TODO(port): NeoForge EventHooks.fireItemPickupPost has no Fabric equivalent; no post-pickup event is fired.
+			player.awardStat(Stats.ITEM_PICKED_UP.get(item), (int) pickedUpCount);
 		}
 		if (itemEntity.getItem().isEmpty()) {
 			itemEntity.discard();
@@ -254,12 +259,12 @@ public class MagnetUpgradeWrapper extends UpgradeWrapperBase<MagnetUpgradeWrappe
 	}
 
 	public void setPickupItems(boolean pickupItems) {
-		upgrade.set(ModCoreDataComponents.PICKUP_ITEMS, pickupItems);
+		upgrade.set(ModCoreDataComponents.PICKUP_ITEMS.get(), pickupItems);
 		save();
 	}
 
 	public boolean shouldPickupItems() {
-		return supportsItemPickup() && upgrade.getOrDefault(ModCoreDataComponents.PICKUP_ITEMS, true);
+		return supportsItemPickup() && upgrade.getOrDefault(ModCoreDataComponents.PICKUP_ITEMS.get(), true);
 	}
 
 	public boolean supportsItemPickup() {
@@ -267,11 +272,11 @@ public class MagnetUpgradeWrapper extends UpgradeWrapperBase<MagnetUpgradeWrappe
 	}
 
 	public void setPickupXp(boolean pickupXp) {
-		upgrade.set(ModCoreDataComponents.PICKUP_XP, pickupXp);
+		upgrade.set(ModCoreDataComponents.PICKUP_XP.get(), pickupXp);
 		save();
 	}
 
 	public boolean shouldPickupXp() {
-		return upgrade.getOrDefault(ModCoreDataComponents.PICKUP_XP, true);
+		return upgrade.getOrDefault(ModCoreDataComponents.PICKUP_XP.get(), true);
 	}
 }

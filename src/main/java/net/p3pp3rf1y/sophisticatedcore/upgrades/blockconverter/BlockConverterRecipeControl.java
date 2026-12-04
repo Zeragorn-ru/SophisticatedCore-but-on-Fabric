@@ -1,7 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.blockconverter;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
@@ -12,9 +11,10 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.SingleItemRecipe;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.SlotPositionHelper;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.Button;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ButtonDefinition;
@@ -95,11 +95,11 @@ public abstract class BlockConverterRecipeControl<R extends SingleItemRecipe, RC
 
 	public void moveSlotsToView() {
 		Slot inputSlot = container.getInputSlot();
-		inputSlot.x = x + getResultAreaCenteredX(16) - screen.getGuiLeft();
-		inputSlot.y = y - screen.getGuiTop() + 1;
+		SlotPositionHelper.setX(inputSlot, x + getResultAreaCenteredX(16) - screen.getGuiLeft());
+		SlotPositionHelper.setY(inputSlot, y - screen.getGuiTop() + 1);
 		Slot outputSlot = container.getOutputSlot();
-		outputSlot.x = x + getResultAreaCenteredX(16) - screen.getGuiLeft();
-		outputSlot.y = inputSlot.y + INPUT_SLOT_HEIGHT + SPACING + LIST_BACKGROUND.getHeight() + SPACING + 4;
+		SlotPositionHelper.setX(outputSlot, x + getResultAreaCenteredX(16) - screen.getGuiLeft());
+		SlotPositionHelper.setY(outputSlot, inputSlot.y + INPUT_SLOT_HEIGHT + SPACING + LIST_BACKGROUND.getHeight() + SPACING + 4);
 	}
 
 	private int getResultAreaCenteredX(int elementWidth) {
@@ -184,7 +184,7 @@ public abstract class BlockConverterRecipeControl<R extends SingleItemRecipe, RC
 			int k = listInnerLeftX + j % 4 * 16;
 			int l = j / 4;
 			int i1 = top + l * 18 + 2;
-			ItemStack resultItem = list.get(sortedRecipeIndexes.get(displayIndex)).value().result.create();
+			ItemStack resultItem = list.get(sortedRecipeIndexes.get(displayIndex)).value().assemble(new SingleRecipeInput(ItemStack.EMPTY));
 			GuiHelper.renderItemInGUI(guiGraphics, minecraft, resultItem, k, i1, renderResultCount && resultItem.getCount() > 1,
 					String.valueOf(resultItem.getCount()));
 		}
@@ -247,15 +247,15 @@ public abstract class BlockConverterRecipeControl<R extends SingleItemRecipe, RC
 				int recipeLeftX = x + inviewRecipeIndex % 4 * 16;
 				int k1 = listTopY + inviewRecipeIndex / 4 * 18 + 2;
 				if (mouseX >= recipeLeftX && mouseX < recipeLeftX + 16 && mouseY >= k1 && mouseY < k1 + 18) {
-					extractTooltip(guiGraphics, list.get(sortedRecipeIndexes.get(displayIndex)).value().result.create(), mouseX, mouseY);
+					extractTooltip(guiGraphics, list.get(sortedRecipeIndexes.get(displayIndex)).value().assemble(new SingleRecipeInput(ItemStack.EMPTY)), mouseX, mouseY);
 				}
 			}
 		}
 	}
 
 	private void extractTooltip(GuiGraphicsExtractor guiGraphics, ItemStack itemStack, int mouseX, int mouseY) {
-		Font font = IClientItemExtensions.of(itemStack).getFont(itemStack, IClientItemExtensions.FontContext.TOOLTIP);
-		guiGraphics.setComponentTooltipForNextFrame((font == null ? this.font : font), Screen.getTooltipFromItem(minecraft, itemStack), mouseX, mouseY);
+		// TODO(port): NeoForge IClientItemExtensions per-item tooltip font; the default font is used
+		guiGraphics.setComponentTooltipForNextFrame(this.font, Screen.getTooltipFromItem(minecraft, itemStack), mouseX, mouseY);
 	}
 
 	private void onInventoryUpdate() {
@@ -310,7 +310,7 @@ public abstract class BlockConverterRecipeControl<R extends SingleItemRecipe, RC
 		List<LargeResultSelector.ResultEntry> results = new ArrayList<>();
 		List<RecipeHolder<R>> recipes = container.getRecipeList();
 		for (int i : getSortedRecipeIndexes()) {
-			results.add(new LargeResultSelector.ResultEntry(i, recipes.get(i).value().result.create(), container.isRecentResult(i)));
+			results.add(new LargeResultSelector.ResultEntry(i, recipes.get(i).value().assemble(new SingleRecipeInput(ItemStack.EMPTY)), container.isRecentResult(i)));
 		}
 		screen.setModalOverlay(
 				new LargeResultSelector(screen, results, container.getSelectedRecipe(), this::selectRecipeFromLargeResultSelector, getSelectRecipeSound()));

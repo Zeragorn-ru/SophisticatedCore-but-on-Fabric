@@ -9,9 +9,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
-import net.neoforged.neoforge.client.fluid.FluidTintSource;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.UpgradeInventoryControlBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.*;
@@ -42,7 +43,7 @@ public class TankInventoryControl extends UpgradeInventoryControlBase {
 		renderTank(guiGraphics, getTankLeft(), pos.y(), height, container.getContents(), container.getTankCapacity());
 	}
 
-	public static void renderTank(GuiGraphicsExtractor guiGraphics, int x, int y, int height, FluidStack contents, int capacity) {
+	public static void renderTank(GuiGraphicsExtractor guiGraphics, int x, int y, int height, ResourceAmount<FluidVariant> contents, long capacity) {
 		GuiHelper.blit(guiGraphics, x, y, GuiHelper.BAR_BACKGROUND_TOP, 18, height < 36 ? height / 2 : 18);
 		int yOffset = 18;
 		for (int remaining = height - 36; remaining > 0; remaining -= 18) {
@@ -75,7 +76,7 @@ public class TankInventoryControl extends UpgradeInventoryControlBase {
 			return false;
 		}
 
-		ClientPacketDistributor.sendToServer(new TankClickPayload(upgradeSlot));
+		ClientPlayNetworking.send(new TankClickPayload(upgradeSlot));
 
 		return true;
 	}
@@ -87,39 +88,38 @@ public class TankInventoryControl extends UpgradeInventoryControlBase {
 
 	@Override
 	public void extractTooltip(StorageScreenBase<?> screen, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
-		FluidStack contents = container.getContents();
-		int capacity = container.getTankCapacity();
-		if (contents.isEmpty()) {
-			contents = FluidStack.EMPTY;
+		ResourceAmount<FluidVariant> contents = container.getContents();
+		long capacity = container.getTankCapacity();
+		if (contents.resource().isBlank()) {
+			contents = new ResourceAmount<>(FluidVariant.blank(), 0);
 		}
 
 		int screenX = screen.getGuiLeft() + pos.x() + 10;
 		int screenY = screen.getGuiTop() + pos.y() + 1;
 		if (mouseX >= screenX && mouseX < screenX + 16 && mouseY >= screenY && mouseY < screenY + height - 2) {
 			List<Component> tooltip = new ArrayList<>();
-			if (!contents.isEmpty()) {
-				tooltip.add(contents.getHoverName());
+			if (!contents.resource().isBlank()) {
+				tooltip.add(FluidVariantAttributes.getName(contents.resource()));
 			}
 			tooltip.add(FluidTooltipHelper.getContentsTooltip(contents, capacity));
 			guiGraphics.setTooltipForNextFrame(screen.getFont(), tooltip, Optional.empty(), mouseX, mouseY);
 		}
 	}
 
-	private static void extractFluid(GuiGraphicsExtractor guiGraphics, int x, int y, int height, FluidStack contents, int capacity) {
-		if (contents.isEmpty()) {
+	private static void extractFluid(GuiGraphicsExtractor guiGraphics, int x, int y, int height, ResourceAmount<FluidVariant> contents, long capacity) {
+		if (contents.resource().isBlank()) {
 			return;
 		}
 
-		Fluid fluid = contents.getFluid();
-		int fill = contents.getAmount();
+		Fluid fluid = contents.resource().getFluid();
+		long fill = contents.amount();
 		int displayLevel = (int) (height * ((float) fill / capacity));
 		FluidState fluidState = fluid.defaultFluidState();
 		FluidModel fluidModel = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(fluidState);
 		TextureAtlasSprite still = fluidModel.stillMaterial().sprite();
-		int color = fluidModel.tintSource() instanceof FluidTintSource fluidTintSource
-				? fluidTintSource.colorAsStack(contents)
-				: fluidModel.tintSource() != null ? fluidModel.tintSource().color(fluidState.createLegacyBlock()) : -1;
-		int fluidY = fluid.getFluidType().isLighterThanAir() ? y : y + height - displayLevel;
+		// TODO(port): tint - NeoForge FluidTintSource.colorAsStack(FluidStack) has no Fabric equivalent; using the block-state tint.
+		int color = fluidModel.tintSource() != null ? fluidModel.tintSource().color(fluidState.createLegacyBlock()) : -1;
+		int fluidY = FluidVariantAttributes.isLighterThanAir(contents.resource()) ? y : y + height - displayLevel;
 		GuiHelper.renderTiledSprite(guiGraphics, still, color, x, fluidY, displayLevel);
 	}
 }

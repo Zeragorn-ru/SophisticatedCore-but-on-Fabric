@@ -7,7 +7,10 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -131,17 +134,23 @@ public class NBTHelper {
 		});
 	}
 
-	public static Optional<Tag> serializeFluidToTag(FluidStack fluidStack) {
+	// TODO(port): NeoForge stored FluidStack.OPTIONAL_CODEC ({FluidName, Amount, ...}); this is a new layout for FluidVariant plus droplet amount.
+	private static final Codec<ResourceAmount<FluidVariant>> FLUID_AMOUNT_CODEC = RecordCodecBuilder.create(instance -> instance
+			.group(FluidVariant.CODEC.fieldOf("fluid").forGetter(ResourceAmount::resource),
+					Codec.LONG.fieldOf("amount").forGetter(ResourceAmount::amount))
+			.apply(instance, (fluid, amount) -> new ResourceAmount<>(fluid, amount)));
+
+	public static Optional<Tag> serializeFluidToTag(ResourceAmount<FluidVariant> fluid) {
 		return RegistryHelper.getRegistryAccess().map(registryAccess -> {
 			RegistryOps<Tag> registryops = registryAccess.createSerializationContext(NbtOps.INSTANCE);
-			return FluidStack.OPTIONAL_CODEC.encodeStart(registryops, fluidStack).getOrThrow();
+			return FLUID_AMOUNT_CODEC.encodeStart(registryops, fluid).getOrThrow();
 		});
 	}
 
-	public static Optional<FluidStack> deserializeFluidFromTag(Tag tag) {
+	public static Optional<ResourceAmount<FluidVariant>> deserializeFluidFromTag(Tag tag) {
 		return RegistryHelper.getRegistryAccess().map(registryAccess -> {
 			RegistryOps<Tag> registryops = registryAccess.createSerializationContext(NbtOps.INSTANCE);
-			return FluidStack.OPTIONAL_CODEC.parse(registryops, tag).getOrThrow();
+			return FLUID_AMOUNT_CODEC.parse(registryops, tag).getOrThrow();
 		});
 	}
 }

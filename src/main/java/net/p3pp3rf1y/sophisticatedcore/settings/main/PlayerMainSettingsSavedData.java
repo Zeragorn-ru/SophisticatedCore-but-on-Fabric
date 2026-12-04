@@ -7,10 +7,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.storage.SavedDataStorage;
-import net.neoforged.fml.util.thread.SidedThreadGroups;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import net.p3pp3rf1y.sophisticatedcore.util.ServerAccess;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.util.CodecHelper;
 
@@ -29,7 +29,7 @@ public final class PlayerMainSettingsSavedData extends SavedData {
 							.unboundedMap(CodecHelper.STRING_ENCODED_UUID,
 									Codec.unboundedMap(Codec.STRING, MainSettingsCategoryData.CODEC).xmap(CodecHelper::toMutable, Function.identity()))
 							.xmap(CodecHelper::toMutable, Function.identity()).fieldOf("data").forGetter(savedData -> savedData.data))
-					.apply(instance, PlayerMainSettingsSavedData::new)));
+					.apply(instance, PlayerMainSettingsSavedData::new)), DataFixTypes.SAVED_DATA_COMMAND_STORAGE); // TODO(port): choose the data fix type for this mod's saved data
 	private static final PlayerMainSettingsSavedData clientDataCopy = new PlayerMainSettingsSavedData();
 
 	private final Map<UUID, Map<String, MainSettingsCategoryData>> data;
@@ -43,8 +43,8 @@ public final class PlayerMainSettingsSavedData extends SavedData {
 	}
 
 	public static PlayerMainSettingsSavedData get() {
-		if (Thread.currentThread().getThreadGroup() == SidedThreadGroups.SERVER) {
-			MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+		if (ServerAccess.isServerThread()) {
+			MinecraftServer server = ServerAccess.getCurrentServer();
 			if (server != null) {
 				ServerLevel overworld = server.getLevel(Level.OVERWORLD);
 				// noinspection ConstantConditions - by this time overworld is loaded

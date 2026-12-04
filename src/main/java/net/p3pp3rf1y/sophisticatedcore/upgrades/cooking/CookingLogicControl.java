@@ -6,6 +6,7 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.crafting.AbstractCookingRecipe;
 import net.minecraft.world.level.Level;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.SlotPositionHelper;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.CompositeWidgetBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ProgressBar;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.WidgetBase;
@@ -60,8 +61,8 @@ public class CookingLogicControl<T extends AbstractCookingRecipe> extends Compos
 	}
 
 	private void positionSlot(Slot slot, int screenGuiLeft, int screenGuiTop, int xOffset, int yOffset) {
-		slot.x = x - screenGuiLeft + xOffset;
-		slot.y = y - screenGuiTop + yOffset;
+		SlotPositionHelper.setX(slot, x - screenGuiLeft + xOffset);
+		SlotPositionHelper.setY(slot, y - screenGuiTop + yOffset);
 	}
 
 	@Override

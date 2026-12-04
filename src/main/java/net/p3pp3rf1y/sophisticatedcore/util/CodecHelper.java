@@ -10,11 +10,9 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.ItemStackWithSlot;
 import net.minecraft.world.item.component.ItemContainerContents;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.InvocationTargetException;
 import java.util.*;
 
 public class CodecHelper {
@@ -23,19 +21,20 @@ public class CodecHelper {
 					() -> RecordCodecBuilder.create(instance -> instance
 							.group(Item.CODEC.fieldOf("id").forGetter(ItemStack::typeHolder),
 									Codec.INT.fieldOf("count").orElse(1).forGetter(ItemStack::getCount), DataComponentPatch.CODEC
-											.optionalFieldOf("components", DataComponentPatch.EMPTY).forGetter(p_330103_ -> p_330103_.components.asPatch()))
+											.optionalFieldOf("components", DataComponentPatch.EMPTY).forGetter(ItemStack::getComponentsPatch))
 							.apply(instance, ItemStack::new)));
 	public static final Codec<ItemStack> OPTIONAL_OVERSIZED_ITEM_STACK_CODEC = ExtraCodecs.optionalEmptyMap(OVERSIZED_ITEM_STACK_CODEC)
 			.xmap(optional -> optional.orElse(ItemStack.EMPTY), stack -> stack.isEmpty() ? Optional.empty() : Optional.of(stack)).orElse(ItemStack.EMPTY);
 
-	public static final Codec<ItemContainerContents.Slot> LENIENT_CONTENTS_SLOT_CODEC = RecordCodecBuilder
+	// ItemContainerContents.Slot is private in vanilla, so the lenient codec is built on the public ItemStackWithSlot instead.
+	public static final Codec<ItemStackWithSlot> LENIENT_CONTENTS_SLOT_CODEC = RecordCodecBuilder
 			.create(instance -> instance
-					.group(Codec.intRange(0, 255).fieldOf("slot").forGetter(ItemContainerContents.Slot::index),
-							ItemStackTemplate.CODEC.fieldOf("item").forGetter(ItemContainerContents.Slot::item))
-					.apply(instance, CodecHelper::createContentsSlot));
+					.group(Codec.intRange(0, 255).fieldOf("slot").forGetter(ItemStackWithSlot::slot),
+							OPTIONAL_OVERSIZED_ITEM_STACK_CODEC.fieldOf("item").forGetter(ItemStackWithSlot::stack))
+					.apply(instance, ItemStackWithSlot::new));
 
 	public static Codec<ItemContainerContents> LENIENT_ITEM_CONTAINER_CONTENTS_CODEC = LENIENT_CONTENTS_SLOT_CODEC.sizeLimitedListOf(256)
-			.xmap(ItemContainerContents::fromSlots, ItemContainerContents::asSlots);
+			.xmap(CodecHelper::fromSlots, CodecHelper::asSlots);
 
 	// String encoded UUID necessary when used as unbounded map key as serialization expects keys to be encoded as strings
 	public static final Codec<UUID> STRING_ENCODED_UUID = Codec.STRING.xmap(UUID::fromString, UUID::toString);
@@ -66,14 +65,25 @@ public class CodecHelper {
 	private CodecHelper() {
 	}
 
-	private static ItemContainerContents.Slot createContentsSlot(int index, ItemStackTemplate item) {
-		try {
-			Constructor<ItemContainerContents.Slot> constructor = ItemContainerContents.Slot.class.getDeclaredConstructor(int.class, ItemStackTemplate.class);
-			constructor.setAccessible(true);
-			return constructor.newInstance(index, item);
-		} catch (NoSuchMethodException | InstantiationException | IllegalAccessException | InvocationTargetException e) {
-			throw new IllegalStateException("Unable to create ItemContainerContents.Slot", e);
+	private static ItemContainerContents fromSlots(List<ItemStackWithSlot> slots) {
+		int size = slots.stream().mapToInt(ItemStackWithSlot::slot).max().orElse(-1) + 1;
+		NonNullList<ItemStack> items = NonNullList.withSize(size, ItemStack.EMPTY);
+		for (ItemStackWithSlot slot : slots) {
+			items.set(slot.slot(), slot.stack());
 		}
+		return ItemContainerContents.fromItems(items);
+	}
+
+	private static List<ItemStackWithSlot> asSlots(ItemContainerContents contents) {
+		List<ItemStackWithSlot> slots = new ArrayList<>();
+		List<ItemStack> items = contents.allItemsCopyStream().toList();
+		for (int slot = 0; slot < items.size(); slot++) {
+			ItemStack stack = items.get(slot);
+			if (!stack.isEmpty()) {
+				slots.add(new ItemStackWithSlot(slot, stack));
+			}
+		}
+		return slots;
 	}
 
 	public static <T> Codec<Set<T>> setOf(Codec<T> elementCodec) {

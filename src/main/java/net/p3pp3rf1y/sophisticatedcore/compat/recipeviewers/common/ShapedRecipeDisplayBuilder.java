@@ -57,11 +57,8 @@ public abstract class ShapedRecipeDisplayBuilder<R> implements IRecipeDisplayBui
 	}
 
 	public ShapedRecipeDisplayBuilder<R> define(Ingredient ingredient) {
-		if (ingredient.getCustomIngredient() != null && !tryDefineDisplayStacks(ingredient)) {
-			define(HolderSet.direct(ingredient.getCustomIngredient().items().toList()));
-		} else {
-			define(ingredient.getValues());
-		}
+		// TODO(port): custom ingredient displays (NeoForge CustomDisplayIngredient) are not kept, item list is used instead
+		define(HolderSet.direct(ingredient.items().toList()));
 		return this;
 	}
 
@@ -72,8 +69,40 @@ public abstract class ShapedRecipeDisplayBuilder<R> implements IRecipeDisplayBui
 
 	public abstract ShapedRecipeDisplayBuilder<R> setDimensions(int width, int height);
 
+	// copy of vanilla ShapedRecipePattern.shrink, which is not public in 26.2: trims empty rows and columns
+	protected static String[] shrink(List<String> rows) {
+		int minX = Integer.MAX_VALUE;
+		int maxX = -1;
+		int minY = Integer.MAX_VALUE;
+		int maxY = -1;
+		for (int y = 0; y < rows.size(); y++) {
+			String row = rows.get(y);
+			for (int x = 0; x < row.length(); x++) {
+				if (row.charAt(x) != ' ') {
+					minX = Math.min(minX, x);
+					maxX = Math.max(maxX, x);
+					minY = Math.min(minY, y);
+					maxY = Math.max(maxY, y);
+				}
+			}
+		}
+		if (maxX < 0) {
+			return new String[0];
+		}
+		String[] result = new String[maxY - minY + 1];
+		for (int y = minY; y <= maxY; y++) {
+			StringBuilder line = new StringBuilder();
+			String row = rows.get(y);
+			for (int x = minX; x <= maxX; x++) {
+				line.append(x < row.length() ? row.charAt(x) : ' ');
+			}
+			result[y - minY] = line.toString();
+		}
+		return result;
+	}
+
 	protected <D> DataResult<List<D>> unpack(Map<Character, D> key, D empty) {
-		String[] astring = ShapedRecipePattern.shrink(rows);
+		String[] astring = shrink(rows);
 		width = astring[0].length();
 		height = astring.length;
 		List<D> list = new ArrayList<>(width * height);

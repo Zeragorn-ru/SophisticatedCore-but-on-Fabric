@@ -18,7 +18,7 @@ public class CoreRecipeViewerDisplays {
 				.transformAllRecipesOfType(RecipeType.CRAFTING, UpgradeNextTierRecipe.class,
 						(id, recipe) -> new RecipeHolder<CraftingRecipe>(ClientRecipeHelper.recipeKey(id),
 								new ShapedRecipe(new Recipe.CommonInfo(true), new CraftingRecipe.CraftingBookInfo(CraftingBookCategory.MISC, ""),
-										recipe.getCompose().pattern, ItemStackTemplate.fromNonEmptyStack(ClientRecipeHelper.getResultItem(recipe)))))
+										RecipeFields.shapedPattern(recipe.getCompose()), ItemStackTemplate.fromNonEmptyStack(ClientRecipeHelper.getResultItem(recipe)))))
 				.forEach(catalog::addCraftingRecipe);
 	}
 }

@@ -12,7 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.ClientHooks;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.SlotPositionHelper;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.IForegroundRenderable;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.UpgradeSettingsTab;
@@ -95,8 +95,8 @@ public class CraftingUpgradeTab extends UpgradeSettingsTab<CraftingUpgradeContai
 			@Override
 			public void extractTooltip(Screen screen, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
 				if (visible && isMouseOver(mouseX, mouseY)) {
-					List<ClientTooltipComponent> list = ClientHooks.gatherTooltipComponents(ItemStack.EMPTY, getTooltip(), mouseX, guiGraphics.guiWidth(),
-							guiGraphics.guiHeight(), minecraft.font);
+					List<ClientTooltipComponent> list = getTooltip().stream()
+							.map(component -> ClientTooltipComponent.create(component.getVisualOrderText())).toList();
 					guiGraphics.tooltip(minecraft.font, list, mouseX, mouseY, LEFT_SIDE_TOOLTIP_POSITIONER, null);
 				}
 			}
@@ -256,8 +256,8 @@ public class CraftingUpgradeTab extends UpgradeSettingsTab<CraftingUpgradeContai
 	protected void moveSlotsToTab() {
 		int slotNumber = 0;
 		for (Slot slot : getContainer().getSlots()) {
-			slot.x = x + 3 + craftingUIAddition.getWidth() - screen.getGuiLeft() + 1 + (slotNumber % 3) * 18;
-			slot.y = y + 44 - screen.getGuiTop() + 1 + (slotNumber / 3) * 18;
+			SlotPositionHelper.setX(slot, x + 3 + craftingUIAddition.getWidth() - screen.getGuiLeft() + 1 + (slotNumber % 3) * 18);
+			SlotPositionHelper.setY(slot, y + 44 - screen.getGuiTop() + 1 + (slotNumber / 3) * 18);
 			slotNumber++;
 			if (slotNumber >= 9) {
 				break;
@@ -265,8 +265,8 @@ public class CraftingUpgradeTab extends UpgradeSettingsTab<CraftingUpgradeContai
 		}
 
 		Slot craftingSlot = getContainer().getSlots().get(9);
-		craftingSlot.x = x + 3 + craftingUIAddition.getWidth() - screen.getGuiLeft() + 19;
-		craftingSlot.y = y + 44 - screen.getGuiTop() + 72;
+		SlotPositionHelper.setX(craftingSlot, x + 3 + craftingUIAddition.getWidth() - screen.getGuiLeft() + 19);
+		SlotPositionHelper.setY(craftingSlot, y + 44 - screen.getGuiTop() + 72);
 
 		craftingUIAddition.onCraftingSlotsDisplayed(getContainer().getSlots());
 	}

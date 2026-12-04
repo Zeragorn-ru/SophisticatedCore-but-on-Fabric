@@ -6,8 +6,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.INameableEmptySlot;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.TranslationHelper;
@@ -31,9 +32,9 @@ public class TankUpgradeContainer extends UpgradeContainerBase<TankUpgradeWrappe
 	public static List<Slot> createContainerSlots(Supplier<? extends TankUpgradeWrapper.TankComponentItemHandler> inventory) {
 		return List.of(
 				new TankIOSlot(inventory, TankUpgradeWrapper.INPUT_SLOT, -100, -100, TranslationHelper.INSTANCE.translUpgradeSlotTooltip("tank_input"))
-						.setBackground(EMPTY_TANK_INPUT_SLOT_BACKGROUND),
+						/* TODO(port): NeoForge Slot#setBackground(EMPTY_TANK_INPUT_SLOT_BACKGROUND) not ported yet */,
 				new TankIOSlot(inventory, TankUpgradeWrapper.OUTPUT_SLOT, -100, -100, TranslationHelper.INSTANCE.translUpgradeSlotTooltip("tank_output"))
-						.setBackground(EMPTY_TANK_OUTPUT_SLOT_BACKGROUND),
+						/* TODO(port): NeoForge Slot#setBackground(EMPTY_TANK_OUTPUT_SLOT_BACKGROUND) not ported yet */,
 				new TakeOnlySlot(inventory, TankUpgradeWrapper.INPUT_RESULT_SLOT, -100, -100),
 				new TakeOnlySlot(inventory, TankUpgradeWrapper.OUTPUT_RESULT_SLOT, -100, -100));
 	}
@@ -43,11 +44,11 @@ public class TankUpgradeContainer extends UpgradeContainerBase<TankUpgradeWrappe
 		// noop
 	}
 
-	public FluidStack getContents() {
+	public ResourceAmount<FluidVariant> getContents() {
 		return upgradeWrapper.getContents();
 	}
 
-	public int getTankCapacity() {
+	public long getTankCapacity() {
 		return upgradeWrapper.getCapacity();
 	}
 
@@ -74,7 +75,7 @@ public class TankUpgradeContainer extends UpgradeContainerBase<TankUpgradeWrappe
 
 		@Override
 		public boolean mayPlace(ItemStack stack) {
-			return itemHandlerSupplier.get().isValid(slot, ItemResource.of(stack));
+			return itemHandlerSupplier.get().isValid(slot, ItemVariant.of(stack));
 		}
 
 		@Override

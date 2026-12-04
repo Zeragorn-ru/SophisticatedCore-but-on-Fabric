@@ -12,8 +12,8 @@ import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
@@ -208,7 +208,7 @@ public abstract class SettingsContainerMenu<S extends IStorageWrapper> extends A
 
 		if (player instanceof ServerPlayer serverPlayer) {
 			SettingsTemplateStorage settingsTemplateStorage = SettingsTemplateStorage.get();
-			PacketDistributor.sendToPlayer(serverPlayer, new SyncTemplateSettingsPayload(settingsTemplateStorage.getPlayerTemplates(serverPlayer),
+			ServerPlayNetworking.send(serverPlayer, new SyncTemplateSettingsPayload(settingsTemplateStorage.getPlayerTemplates(serverPlayer),
 					settingsTemplateStorage.getPlayerNamedTemplates(serverPlayer)));
 		}
 
@@ -363,7 +363,7 @@ public abstract class SettingsContainerMenu<S extends IStorageWrapper> extends A
 			return;
 		}
 		CompoundTag data = supplyData.get();
-		ClientPacketDistributor.sendToServer(new SyncContainerClientDataPayload(data));
+		ClientPlayNetworking.send(new SyncContainerClientDataPayload(data));
 	}
 
 	protected boolean isServer() {
@@ -390,7 +390,7 @@ public abstract class SettingsContainerMenu<S extends IStorageWrapper> extends A
 				slotFilterItems.put(slot, inventoryHandler.getFilterItem(slot).builtInRegistryHolder());
 			}
 		}
-		PacketDistributor.sendToPlayer(serverPlayer,
+		ServerPlayNetworking.send(serverPlayer,
 				new SyncAdditionalSlotInfoPayload(inaccessibleSlots, inaccessibleSlotsWithoutOverlay, Map.of(), Set.of(), slotFilterItems));
 	}
 
@@ -424,7 +424,7 @@ public abstract class SettingsContainerMenu<S extends IStorageWrapper> extends A
 				noItemSlotTextures.computeIfAbsent(noItemIcon, rl -> new HashSet<>()).add(slot);
 			}
 		}
-		PacketDistributor.sendToPlayer(serverPlayer, new SyncEmptySlotIconsPayload(noItemSlotTextures));
+		ServerPlayNetworking.send(serverPlayer, new SyncEmptySlotIconsPayload(noItemSlotTextures));
 	}
 
 	public ItemStack getSlotFilterItem(int slot) {

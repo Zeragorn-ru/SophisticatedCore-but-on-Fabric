@@ -1,6 +1,8 @@
 package net.p3pp3rf1y.sophisticatedcore.inventory;
 
 import com.mojang.datafixers.util.Pair;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
@@ -22,8 +24,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.storage.ValueInput;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.renderdata.DisplaySide;
 import net.p3pp3rf1y.sophisticatedcore.settings.itemdisplay.ItemDisplaySettingsCategory;
@@ -81,31 +81,42 @@ public record ContainerContents(InventoryData inventory, PartitionerData partiti
 	}
 
 	public static final class TankData {
+		// TODO(port): fluid amounts are Fabric droplets (FluidConstants.BUCKET = 81000) rather than NeoForge mB (1000). Saved tanks
+		// written by the NeoForge version store mB and need converting when read.
 		public static final Codec<TankData> CODEC = RecordCodecBuilder.create(instance -> instance
-				.group(SimpleFluidContent.CODEC.optionalFieldOf("tankFluid", SimpleFluidContent.EMPTY).forGetter(data -> SimpleFluidContent.copyOf(data.fluid)),
+				.group(FluidVariant.CODEC.optionalFieldOf("tankFluid", FluidVariant.blank()).forGetter(data -> data.fluid.resource()),
+						Codec.LONG.optionalFieldOf("tankAmount", 0L).forGetter(data -> data.fluid.amount()),
 						ItemContainerContents.CODEC.optionalFieldOf("fluidContainers", ItemContainerContents.EMPTY).forGetter(TankData::containers))
-				.apply(instance, (fluid, containers) -> new TankData(fluid.copy(), containers)));
-		public static final StreamCodec<RegistryFriendlyByteBuf, TankData> STREAM_CODEC = StreamCodec.composite(SimpleFluidContent.STREAM_CODEC,
-				data -> SimpleFluidContent.copyOf(data.fluid), ItemContainerContents.STREAM_CODEC, TankData::containers,
-				(fluid, containers) -> new TankData(fluid.copy(), containers));
-		private FluidStack fluid;
+				.apply(instance, (fluid, amount, containers) -> new TankData(new ResourceAmount<>(fluid, amount), containers)));
+		public static final StreamCodec<RegistryFriendlyByteBuf, TankData> STREAM_CODEC = StreamCodec.composite(FluidVariant.PACKET_CODEC,
+				data -> data.fluid.resource(), ByteBufCodecs.VAR_LONG, data -> data.fluid.amount(), ItemContainerContents.STREAM_CODEC, TankData::containers,
+				(fluid, amount, containers) -> new TankData(new ResourceAmount<>(fluid, amount), containers));
+		private ResourceAmount<FluidVariant> fluid;
 		private ItemContainerContents containers;
 
 		public TankData() {
-			this(FluidStack.EMPTY, ItemContainerContents.EMPTY);
+			this(new ResourceAmount<>(FluidVariant.blank(), 0), ItemContainerContents.EMPTY);
 		}
 
-		public TankData(FluidStack fluid, ItemContainerContents containers) {
-			this.fluid = fluid.copy();
+		public TankData(ResourceAmount<FluidVariant> fluid, ItemContainerContents containers) {
+			this.fluid = normalize(fluid);
 			this.containers = containers;
 		}
 
-		public FluidStack fluid() {
-			return fluid.copy();
+		private static ResourceAmount<FluidVariant> normalize(ResourceAmount<FluidVariant> fluid) {
+			return fluid.resource().isBlank() || fluid.amount() <= 0 ? new ResourceAmount<>(FluidVariant.blank(), 0) : fluid;
 		}
 
-		public void setFluid(FluidStack fluid) {
-			this.fluid = fluid.copy();
+		public ResourceAmount<FluidVariant> fluid() {
+			return fluid;
+		}
+
+		public void setFluid(ResourceAmount<FluidVariant> fluid) {
+			this.fluid = normalize(fluid);
+		}
+
+		public boolean isEmpty() {
+			return fluid.resource().isBlank();
 		}
 
 		public ItemContainerContents containers() {

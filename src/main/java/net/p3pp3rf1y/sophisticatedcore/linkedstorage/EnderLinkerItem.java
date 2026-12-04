@@ -138,7 +138,7 @@ public class EnderLinkerItem extends ItemBase {
 		if (!(player.level() instanceof ServerLevel level)) {
 			return LinkedStorageService.LinkResult.SUCCESS;
 		}
-		if (linker.has(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT)) {
+		if (linker.has(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get())) {
 			if (!EnderLinkerEndpointRecipe.finalizePendingCraftLinker(level, linker)) {
 				throw new IllegalStateException("Could not finalize pending Ender Linker craft claim");
 			}
@@ -175,7 +175,7 @@ public class EnderLinkerItem extends ItemBase {
 
 	@Override
 	public void inventoryTick(ItemStack stack, ServerLevel level, Entity entity, @Nullable EquipmentSlot slot) {
-		if (stack.has(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT) && !EnderLinkerEndpointRecipe.finalizePendingCraftLinker(level, stack)) {
+		if (stack.has(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get()) && !EnderLinkerEndpointRecipe.finalizePendingCraftLinker(level, stack)) {
 			throw new IllegalStateException("Could not finalize pending Ender Linker craft claim");
 		}
 	}
@@ -205,7 +205,7 @@ public class EnderLinkerItem extends ItemBase {
 		boolean boundLinker = hasBoundPresentation(stack);
 		tooltip.accept(TranslationHelper.INSTANCE.translItemTooltip(this, boundLinker ? "bound" : "blank").withStyle(ChatFormatting.DARK_GRAY));
 		if (state == EnderLinkerStackState.TARGET) {
-			EnderLinkerTargetData target = stack.get(ModCoreDataComponents.ENDER_LINKER_TARGET);
+			EnderLinkerTargetData target = stack.get(ModCoreDataComponents.ENDER_LINKER_TARGET.get());
 			if (!target.groupName().getString().isEmpty()) {
 				tooltip.accept(TranslationHelper.INSTANCE
 						.translItemTooltip(this, "linker_target", target.groupName().copy().withStyle(style -> style.withColor(LINKED_STORAGE_TOOLTIP_COLOR)))
@@ -223,6 +223,6 @@ public class EnderLinkerItem extends ItemBase {
 
 	private static boolean isPendingLinker(ItemStack stack, EnderLinkerStackState state) {
 		return stack.getItem() instanceof EnderLinkerItem && state == EnderLinkerStackState.PENDING_CRAFT
-				&& stack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT).resolvesToLinkerTarget();
+				&& stack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get()).resolvesToLinkerTarget();
 	}
 }

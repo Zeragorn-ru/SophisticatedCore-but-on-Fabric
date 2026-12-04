@@ -1,7 +1,7 @@
 package net.p3pp3rf1y.sophisticatedcore.settings;
 
 import net.minecraft.nbt.CompoundTag;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SettingsContainerMenu;
 import net.p3pp3rf1y.sophisticatedcore.network.SyncContainerClientDataPayload;
 import net.p3pp3rf1y.sophisticatedcore.util.NBTHelper;
@@ -53,7 +53,7 @@ public abstract class SettingsContainerBase<C extends ISettingsCategory<?, ?>> {
 		}
 		CompoundTag data = supplyData.get();
 		data.putString("categoryName", categoryName);
-		ClientPacketDistributor.sendToServer(new SyncContainerClientDataPayload(data));
+		ClientPlayNetworking.send(new SyncContainerClientDataPayload(data));
 	}
 
 	protected boolean isServer() {

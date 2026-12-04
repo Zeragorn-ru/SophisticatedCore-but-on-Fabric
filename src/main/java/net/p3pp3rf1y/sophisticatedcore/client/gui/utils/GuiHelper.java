@@ -16,9 +16,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.ClientHooks;
-import net.neoforged.neoforge.client.event.RenderTooltipEvent;
-import net.neoforged.neoforge.common.NeoForge;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ToggleButton;
 import org.jspecify.annotations.Nullable;
@@ -296,26 +293,25 @@ public class GuiHelper {
 
 	public static void extractTooltip(Screen screen, GuiGraphicsExtractor guiGraphics, ItemStack tooltipStack, List<Component> components,
 			Optional<TooltipComponent> tooltipComponent, int x, int y) {
-		List<ClientTooltipComponent> list = ClientHooks.gatherTooltipComponents(tooltipStack, components, tooltipComponent, x, screen.width, screen.height,
-				screen.getFont());
+		List<ClientTooltipComponent> list = gatherTooltipComponents(components, tooltipComponent, x, screen.width, screen.height, screen.getFont());
 		guiGraphics.tooltip(screen.getFont(), list, x, y, DefaultTooltipPositioner.INSTANCE, null);
 	}
 
 	// copy of ForgeHooksClient.gatherTooltipComponents with splitting always called so that new lines in translation are properly wrapped
 	public static List<ClientTooltipComponent> gatherTooltipComponents(List<? extends FormattedText> textElements, int mouseX, int screenWidth,
 			int screenHeight, Font fallbackFont) {
-		Font font = ClientHooks.getTooltipFont(ItemStack.EMPTY, fallbackFont);
+		return gatherTooltipComponents(textElements, Optional.empty(), mouseX, screenWidth, screenHeight, fallbackFont);
+	}
+
+	private static List<ClientTooltipComponent> gatherTooltipComponents(List<? extends FormattedText> textElements,
+			Optional<TooltipComponent> tooltipComponent, int mouseX, int screenWidth, int screenHeight, Font font) {
 		List<Either<FormattedText, TooltipComponent>> elements = textElements.stream()
 				.map((Function<FormattedText, Either<FormattedText, TooltipComponent>>) Either::left).collect(Collectors.toCollection(ArrayList::new));
-
-		var event = new RenderTooltipEvent.GatherComponents(ItemStack.EMPTY, screenWidth, screenHeight, elements, -1);
-		NeoForge.EVENT_BUS.post(event);
-		if (event.isCanceled()) {
-			return List.of();
-		}
+		tooltipComponent.ifPresent(component -> elements.add(Either.right(component)));
+		// TODO(port): NeoForge RenderTooltipEvent.GatherComponents has no Fabric equivalent, so mods cannot alter tooltip elements here
 
 		// text wrapping
-		int tooltipTextWidth = event.getTooltipElements().stream().mapToInt(either -> either.map(font::width, component -> 0)).max().orElse(0);
+		int tooltipTextWidth = elements.stream().mapToInt(either -> either.map(font::width, component -> 0)).max().orElse(0);
 
 		int tooltipX = mouseX + 12;
 		if (tooltipX + tooltipTextWidth + 4 > screenWidth) {
@@ -330,12 +326,8 @@ public class GuiHelper {
 			}
 		}
 
-		if (event.getMaxWidth() > 0 && tooltipTextWidth > event.getMaxWidth()) {
-			tooltipTextWidth = event.getMaxWidth();
-		}
-
 		int tooltipTextWidthF = tooltipTextWidth;
-		return event.getTooltipElements().stream()
+		return elements.stream()
 				.flatMap(either -> either.map(text -> font.split(text, tooltipTextWidthF).stream().map(ClientTooltipComponent::create),
 						component -> Stream.of(ClientTooltipComponent.create(component))))
 				.toList();

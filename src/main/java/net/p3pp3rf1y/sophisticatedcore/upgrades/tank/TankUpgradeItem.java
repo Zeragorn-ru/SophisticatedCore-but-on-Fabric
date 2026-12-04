@@ -1,11 +1,9 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.tank;
 
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.TranslationHelper;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeSlotChangeResult;
-import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IUpgradeCountLimitConfig;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IUpgradeItem;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeItemBase;
@@ -29,18 +27,21 @@ public class TankUpgradeItem extends UpgradeItemBase<TankUpgradeWrapper> {
 		this.tankUpgradeConfig = tankUpgradeConfig;
 	}
 
-	public int getBaseCapacity(IStorageWrapper storageWrapper) {
-		return tankUpgradeConfig.capacityPerSlotRow.get() * storageWrapper.getNumberOfSlotRows();
+	/**
+	 * Capacity in fluid droplets (see {@link TankContainerHandler#MILLIBUCKET}).
+	 */
+	public long getBaseCapacity(IStorageWrapper storageWrapper) {
+		return (long) tankUpgradeConfig.capacityPerSlotRow.get() * TankContainerHandler.MILLIBUCKET * storageWrapper.getNumberOfSlotRows();
 	}
 
 	public double getAdjustedStackMultiplier(IStorageWrapper storageWrapper) {
 		return 1 + (tankUpgradeConfig.stackMultiplierRatio.get() * (storageWrapper.getInventoryHandler().getStackSizeMultiplier() - 1));
 	}
 
-	public int getTankCapacity(IStorageWrapper storageWrapper) {
+	public long getTankCapacity(IStorageWrapper storageWrapper) {
 		double stackMultiplier = getAdjustedStackMultiplier(storageWrapper);
-		int baseCapacity = getBaseCapacity(storageWrapper);
-		return Integer.MAX_VALUE / stackMultiplier < baseCapacity ? Integer.MAX_VALUE : (int) (baseCapacity * stackMultiplier);
+		long baseCapacity = getBaseCapacity(storageWrapper);
+		return Long.MAX_VALUE / stackMultiplier < baseCapacity ? Long.MAX_VALUE : (long) (baseCapacity * stackMultiplier);
 	}
 
 	public TankUpgradeConfig getTankUpgradeConfig() {
@@ -64,10 +65,9 @@ public class TankUpgradeItem extends UpgradeItemBase<TankUpgradeWrapper> {
 	@Override
 	public UpgradeSlotChangeResult checkExtraInsertConditions(ItemStack upgradeStack, IStorageWrapper storageWrapper, boolean isClientSide,
 			@Nullable IUpgradeItem<?> upgradeInSlot) {
-		int capacityAfter = (int) (getTankCapacity(storageWrapper)
+		long capacityAfter = (long) (getTankCapacity(storageWrapper)
 				/ (upgradeInSlot instanceof StackUpgradeItem stackUpgrade ? stackUpgrade.getStackSizeMultiplier() : 1));
-		double multiplierRequired = (double) upgradeStack.getOrDefault(ModCoreDataComponents.FLUID_CONTENTS, SimpleFluidContent.EMPTY).getAmount()
-				/ capacityAfter;
+		double multiplierRequired = (double) TankUpgradeWrapper.getContents(upgradeStack).amount() / capacityAfter;
 		if (multiplierRequired > 1) {
 			DecimalFormat multiplierFormat = new DecimalFormat("0.#");
 			String formattedMultiplierRequired = multiplierFormat.format(Math.ceil(10 * multiplierRequired) / 10);

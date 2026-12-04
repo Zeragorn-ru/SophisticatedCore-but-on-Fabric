@@ -17,6 +17,7 @@ import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.Level;
@@ -150,7 +151,7 @@ public abstract class BlockConverterRecipeContainer<R extends SingleItemRecipe, 
 	}
 
 	public boolean isRecentResult(int resultIndex) {
-		return isIndexInRecipeBounds(resultIndex) && recentResultItems.contains(getItemRegistryName(recipes.get(resultIndex).value().result.create()));
+		return isIndexInRecipeBounds(resultIndex) && recentResultItems.contains(getItemRegistryName(recipes.get(resultIndex).value().assemble(new SingleRecipeInput(ItemStack.EMPTY))));
 	}
 
 	public int getRecentResultOrder(int resultIndex) {
@@ -158,7 +159,7 @@ public abstract class BlockConverterRecipeContainer<R extends SingleItemRecipe, 
 			return Integer.MAX_VALUE;
 		}
 
-		int recentIndex = recentResultItems.indexOf(getItemRegistryName(recipes.get(resultIndex).value().result.create()));
+		int recentIndex = recentResultItems.indexOf(getItemRegistryName(recipes.get(resultIndex).value().assemble(new SingleRecipeInput(ItemStack.EMPTY))));
 		return recentIndex < 0 ? Integer.MAX_VALUE : recentIndex;
 	}
 

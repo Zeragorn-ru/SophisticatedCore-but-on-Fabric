@@ -1,43 +1,49 @@
 package net.p3pp3rf1y.sophisticatedcore.util;
 
-import net.minecraft.world.SimpleContainer;
+import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.access.ItemAccess;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStacksResourceHandler;
 
-public class MutableStackItemAccess implements ItemAccess {
-	private final ResourceHandler<ItemResource> wrapper;
-	private final SimpleContainer container;
+/**
+ * Holds a single mutable stack that can be used as the item side of a Fabric {@link ContainerItemContext}. Replaces the NeoForge
+ * {@code ItemAccess} over a {@code SimpleContainer}; the current stack is read back with {@link #getStack()}.
+ */
+public class MutableStackItemAccess {
+	private final ItemStacksResourceHandler wrapper;
 
 	public MutableStackItemAccess(ItemStack stack) {
-		container = new SimpleContainer(stack) {
-			public void setItem(int slot, ItemStack stack, boolean performSideEffects) {
-				getItems().set(slot, stack);
-			}
-		};
-		this.wrapper = VanillaContainerWrapper.of(container);
+		wrapper = new ItemStacksResourceHandler(1);
+		wrapper.setStackInSlot(0, stack.copy());
 	}
 
-	public ItemResource getResource() {
+	public ItemVariant getResource() {
 		return wrapper.getResource(0);
 	}
 
-	public int getAmount() {
-		return wrapper.getAmountAsInt(0);
+	public long getAmount() {
+		return wrapper.getAmountAsLong(0);
 	}
 
 	public ItemStack getStack() {
-		return container.getItem(0);
+		return wrapper.getStackInSlot(0);
 	}
 
-	public int insert(ItemResource resource, int amount, TransactionContext transaction) {
-		return wrapper.insert(resource, amount, transaction);
+	public SingleSlotStorage<ItemVariant> getSlot() {
+		return wrapper.getSlot(0);
 	}
 
-	public int extract(ItemResource resource, int amount, TransactionContext transaction) {
-		return wrapper.extract(resource, amount, transaction);
+	public ContainerItemContext getContext() {
+		return ContainerItemContext.ofSingleSlot(getSlot());
+	}
+
+	public long insert(ItemVariant resource, long amount, TransactionContext transaction) {
+		return wrapper.insert(0, resource, amount, transaction);
+	}
+
+	public long extract(ItemVariant resource, long amount, TransactionContext transaction) {
+		return wrapper.extract(0, resource, amount, transaction);
 	}
 }

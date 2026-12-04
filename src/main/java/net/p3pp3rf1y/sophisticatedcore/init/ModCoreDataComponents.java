@@ -9,10 +9,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.crafting.Recipe;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SortBy;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.EnderLinkPendingCraftData;
@@ -37,211 +33,196 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 public class ModCoreDataComponents {
-	private static final DeferredRegister<DataComponentType<?>> DATA_COMPONENT_TYPES = DeferredRegister.create(BuiltInRegistries.DATA_COMPONENT_TYPE,
-			SophisticatedCore.MOD_ID);
-	public static final Supplier<DataComponentType<Integer>> NUMBER_OF_INVENTORY_SLOTS = DATA_COMPONENT_TYPES.register("number_of_inventory_slots",
+	public static final Supplier<DataComponentType<Integer>> NUMBER_OF_INVENTORY_SLOTS = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "number_of_inventory_slots",
 			() -> new DataComponentType.Builder<Integer>().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.INT).build());
-	public static final Supplier<DataComponentType<Integer>> NUMBER_OF_UPGRADE_SLOTS = DATA_COMPONENT_TYPES.register("number_of_upgrade_slots",
+	public static final Supplier<DataComponentType<Integer>> NUMBER_OF_UPGRADE_SLOTS = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "number_of_upgrade_slots",
 			() -> new DataComponentType.Builder<Integer>().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.INT).build());
 
-	public static final Supplier<DataComponentType<Integer>> MAIN_COLOR = DATA_COMPONENT_TYPES.register("main_color",
+	public static final Supplier<DataComponentType<Integer>> MAIN_COLOR = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "main_color",
 			() -> new DataComponentType.Builder<Integer>().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.INT).build());
-	public static final Supplier<DataComponentType<Integer>> ACCENT_COLOR = DATA_COMPONENT_TYPES.register("accent_color",
+	public static final Supplier<DataComponentType<Integer>> ACCENT_COLOR = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "accent_color",
 			() -> new DataComponentType.Builder<Integer>().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.INT).build());
 
-	public static final Supplier<DataComponentType<UUID>> STORAGE_UUID = DATA_COMPONENT_TYPES.register("storage_uuid",
+	public static final Supplier<DataComponentType<UUID>> STORAGE_UUID = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "storage_uuid",
 			() -> new DataComponentType.Builder<UUID>().persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC).build());
 
-	public static final Supplier<DataComponentType<LinkedStorageEndpointData>> LINKED_STORAGE_ENDPOINT = DATA_COMPONENT_TYPES
-			.register("linked_storage_endpoint", () -> new DataComponentType.Builder<LinkedStorageEndpointData>().persistent(LinkedStorageEndpointData.CODEC)
+	public static final Supplier<DataComponentType<LinkedStorageEndpointData>> LINKED_STORAGE_ENDPOINT = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "linked_storage_endpoint", () -> new DataComponentType.Builder<LinkedStorageEndpointData>().persistent(LinkedStorageEndpointData.CODEC)
 					.networkSynchronized(LinkedStorageEndpointData.STREAM_CODEC).build());
-	public static final Supplier<DataComponentType<Boolean>> LINKED_STORAGE_PRIMARY_ENDPOINT = DATA_COMPONENT_TYPES.register("linked_storage_primary_endpoint",
+	public static final Supplier<DataComponentType<Boolean>> LINKED_STORAGE_PRIMARY_ENDPOINT = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "linked_storage_primary_endpoint",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
-	public static final Supplier<DataComponentType<Long>> LINKED_STORAGE_RENDER_REVISION = DATA_COMPONENT_TYPES.register("linked_storage_render_revision",
+	public static final Supplier<DataComponentType<Long>> LINKED_STORAGE_RENDER_REVISION = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "linked_storage_render_revision",
 			() -> new DataComponentType.Builder<Long>().persistent(Codec.LONG).networkSynchronized(ByteBufCodecs.VAR_LONG).build());
-	public static final Supplier<DataComponentType<EnderLinkerTargetData>> ENDER_LINKER_TARGET = DATA_COMPONENT_TYPES.register("ender_linker_target",
+	public static final Supplier<DataComponentType<EnderLinkerTargetData>> ENDER_LINKER_TARGET = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "ender_linker_target",
 			() -> new DataComponentType.Builder<EnderLinkerTargetData>().persistent(EnderLinkerTargetData.CODEC)
 					.networkSynchronized(EnderLinkerTargetData.STREAM_CODEC).build());
-	public static final Supplier<DataComponentType<EnderLinkPendingCraftData>> ENDER_LINK_PENDING_CRAFT = DATA_COMPONENT_TYPES
-			.register("ender_link_pending_craft", () -> new DataComponentType.Builder<EnderLinkPendingCraftData>().persistent(EnderLinkPendingCraftData.CODEC)
+	public static final Supplier<DataComponentType<EnderLinkPendingCraftData>> ENDER_LINK_PENDING_CRAFT = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "ender_link_pending_craft", () -> new DataComponentType.Builder<EnderLinkPendingCraftData>().persistent(EnderLinkPendingCraftData.CODEC)
 					.networkSynchronized(EnderLinkPendingCraftData.STREAM_CODEC).build());
 
-	public static final Supplier<DataComponentType<Integer>> OPEN_TAB_ID = DATA_COMPONENT_TYPES.register("open_tab_id",
+	public static final Supplier<DataComponentType<Integer>> OPEN_TAB_ID = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "open_tab_id",
 			() -> new DataComponentType.Builder<Integer>().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.INT).build());
 
-	public static final Supplier<DataComponentType<SortBy>> SORT_BY = DATA_COMPONENT_TYPES.register("sort_by",
+	public static final Supplier<DataComponentType<SortBy>> SORT_BY = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "sort_by",
 			() -> new DataComponentType.Builder<SortBy>().persistent(SortBy.CODEC).networkSynchronized(SortBy.STREAM_CODEC).build());
 
-	public static final Supplier<DataComponentType<RenderData>> RENDER_DATA = DATA_COMPONENT_TYPES.register("render_data",
+	public static final Supplier<DataComponentType<RenderData>> RENDER_DATA = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "render_data",
 			() -> new DataComponentType.Builder<RenderData>().persistent(RenderData.CODEC).networkSynchronized(RenderData.STREAM_CODEC).build());
 
-	public static final Supplier<DataComponentType<Boolean>> SHIFT_CLICK_INTO_STORAGE = DATA_COMPONENT_TYPES.register("shift_click_into_storage",
+	public static final Supplier<DataComponentType<Boolean>> SHIFT_CLICK_INTO_STORAGE = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "shift_click_into_storage",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<Boolean>> REFILL_CRAFTING_GRID = DATA_COMPONENT_TYPES.register("refill_crafting_grid",
+	public static final Supplier<DataComponentType<Boolean>> REFILL_CRAFTING_GRID = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "refill_crafting_grid",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<Boolean>> REFILL_INPUT = DATA_COMPONENT_TYPES.register("refill_input",
+	public static final Supplier<DataComponentType<Boolean>> REFILL_INPUT = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "refill_input",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<SimpleItemContent>> INPUT_ITEM = DATA_COMPONENT_TYPES.register("input_item",
+	public static final Supplier<DataComponentType<SimpleItemContent>> INPUT_ITEM = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "input_item",
 			() -> new DataComponentType.Builder<SimpleItemContent>().persistent(SimpleItemContent.CODEC).networkSynchronized(SimpleItemContent.STREAM_CODEC)
 					.build());
 
-	public static final Supplier<DataComponentType<SimpleItemContent>> RESULT_ITEM = DATA_COMPONENT_TYPES.register("result_item",
+	public static final Supplier<DataComponentType<SimpleItemContent>> RESULT_ITEM = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "result_item",
 			() -> new DataComponentType.Builder<SimpleItemContent>().persistent(SimpleItemContent.CODEC).networkSynchronized(SimpleItemContent.STREAM_CODEC)
 					.build());
 
-	public static final Supplier<DataComponentType<Integer>> ENERGY_STORED = DATA_COMPONENT_TYPES.register("energy_stored",
+	public static final Supplier<DataComponentType<Integer>> ENERGY_STORED = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "energy_stored",
 			() -> new DataComponentType.Builder<Integer>().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.INT).build());
 
-	public static final Supplier<DataComponentType<Boolean>> COMPACT_NON_UNCRAFTABLE = DATA_COMPONENT_TYPES.register("compact_non_uncraftable",
+	public static final Supplier<DataComponentType<Boolean>> COMPACT_NON_UNCRAFTABLE = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "compact_non_uncraftable",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<Boolean>> SHOULD_WORK_IN_GUI = DATA_COMPONENT_TYPES.register("should_work_in_gui",
+	public static final Supplier<DataComponentType<Boolean>> SHOULD_WORK_IN_GUI = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "should_work_in_gui",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<ItemContainerContents>> COOKING_INVENTORY = DATA_COMPONENT_TYPES.register("cooking_inventory",
+	public static final Supplier<DataComponentType<ItemContainerContents>> COOKING_INVENTORY = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "cooking_inventory",
 			() -> new DataComponentType.Builder<ItemContainerContents>().persistent(CodecHelper.LENIENT_ITEM_CONTAINER_CONTENTS_CODEC)
 					.networkSynchronized(ItemContainerContents.STREAM_CODEC).cacheEncoding().build());
 
-	public static final Supplier<DataComponentType<Long>> BURN_TIME_FINISH = DATA_COMPONENT_TYPES.register("burn_time_finish",
+	public static final Supplier<DataComponentType<Long>> BURN_TIME_FINISH = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "burn_time_finish",
 			() -> new DataComponentType.Builder<Long>().persistent(Codec.LONG).networkSynchronized(ByteBufCodecs.VAR_LONG).build());
 
-	public static final Supplier<DataComponentType<Integer>> BURN_TIME_TOTAL = DATA_COMPONENT_TYPES.register("burn_time_total",
+	public static final Supplier<DataComponentType<Integer>> BURN_TIME_TOTAL = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "burn_time_total",
 			() -> new DataComponentType.Builder<Integer>().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.INT).build());
 
-	public static final Supplier<DataComponentType<Long>> COOK_TIME_FINISH = DATA_COMPONENT_TYPES.register("cook_time_finish",
+	public static final Supplier<DataComponentType<Long>> COOK_TIME_FINISH = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "cook_time_finish",
 			() -> new DataComponentType.Builder<Long>().persistent(Codec.LONG).networkSynchronized(ByteBufCodecs.VAR_LONG).build());
 
-	public static final Supplier<DataComponentType<Integer>> COOK_TIME_TOTAL = DATA_COMPONENT_TYPES.register("cook_time_total",
+	public static final Supplier<DataComponentType<Integer>> COOK_TIME_TOTAL = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "cook_time_total",
 			() -> new DataComponentType.Builder<Integer>().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.INT).build());
 
-	public static final Supplier<DataComponentType<Boolean>> IS_COOKING = DATA_COMPONENT_TYPES.register("is_cooking",
+	public static final Supplier<DataComponentType<Boolean>> IS_COOKING = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "is_cooking",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<HungerLevel>> FEED_AT_HUNGER_LEVEL = DATA_COMPONENT_TYPES.register("feed_at_hunger_level",
+	public static final Supplier<DataComponentType<HungerLevel>> FEED_AT_HUNGER_LEVEL = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "feed_at_hunger_level",
 			() -> new DataComponentType.Builder<HungerLevel>().persistent(HungerLevel.CODEC).networkSynchronized(HungerLevel.STREAM_CODEC).build());
 
-	public static final Supplier<DataComponentType<Boolean>> FEED_IMMEDIATELY_WHEN_HURT = DATA_COMPONENT_TYPES.register("feed_immediately_when_hurt",
+	public static final Supplier<DataComponentType<Boolean>> FEED_IMMEDIATELY_WHEN_HURT = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "feed_immediately_when_hurt",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<Direction>> DIRECTION = DATA_COMPONENT_TYPES.register("direction",
+	public static final Supplier<DataComponentType<Direction>> DIRECTION = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "direction",
 			() -> new DataComponentType.Builder<Direction>().persistent(Direction.CODEC).networkSynchronized(Direction.STREAM_CODEC).build());
 
-	public static final Supplier<DataComponentType<Boolean>> IS_PLAYING = DATA_COMPONENT_TYPES.register("is_playing",
+	public static final Supplier<DataComponentType<Boolean>> IS_PLAYING = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "is_playing",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<Boolean>> PICKUP_ITEMS = DATA_COMPONENT_TYPES.register("pickup_items",
+	public static final Supplier<DataComponentType<Boolean>> PICKUP_ITEMS = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "pickup_items",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<Boolean>> PICKUP_XP = DATA_COMPONENT_TYPES.register("pickup_xp",
+	public static final Supplier<DataComponentType<Boolean>> PICKUP_XP = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "pickup_xp",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<List<SimpleFluidContent>>> FLUID_FILTERS = DATA_COMPONENT_TYPES.register("fluid_filters",
-			() -> new DataComponentType.Builder<List<SimpleFluidContent>>().persistent(Codec.list(SimpleFluidContent.CODEC))
-					.networkSynchronized(SimpleFluidContent.STREAM_CODEC.apply(ByteBufCodecs.list())).build());
-
-	public static final Supplier<DataComponentType<Boolean>> IS_INPUT = DATA_COMPONENT_TYPES.register("is_input",
+	public static final Supplier<DataComponentType<Boolean>> IS_INPUT = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "is_input",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<Boolean>> INTERACT_WITH_HAND = DATA_COMPONENT_TYPES.register("interact_with_hand",
+	public static final Supplier<DataComponentType<Boolean>> INTERACT_WITH_HAND = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "interact_with_hand",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<Boolean>> INTERACT_WITH_WORLD = DATA_COMPONENT_TYPES.register("interact_with_world",
+	public static final Supplier<DataComponentType<Boolean>> INTERACT_WITH_WORLD = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "interact_with_world",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<Boolean>> INTERACT_WITH_FLUID_HANDLERS = DATA_COMPONENT_TYPES.register("interact_with_fluid_handler",
+	public static final Supplier<DataComponentType<Boolean>> INTERACT_WITH_FLUID_HANDLERS = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "interact_with_fluid_handler",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<ResourceKey<Recipe<?>>>> RECIPE_ID = DATA_COMPONENT_TYPES.register("recipe_id",
+	public static final Supplier<DataComponentType<ResourceKey<Recipe<?>>>> RECIPE_ID = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "recipe_id",
 			() -> new DataComponentType.Builder<ResourceKey<Recipe<?>>>().persistent(ResourceKey.codec(Registries.RECIPE))
 					.networkSynchronized(ResourceKey.streamCodec(Registries.RECIPE)).build());
 
-	public static final Supplier<DataComponentType<SimpleFluidContent>> FLUID_CONTENTS = DATA_COMPONENT_TYPES.register("fluid_contents",
-			() -> new DataComponentType.Builder<SimpleFluidContent>().persistent(SimpleFluidContent.CODEC).networkSynchronized(SimpleFluidContent.STREAM_CODEC)
-					.build());
-
 	@Deprecated
-	public static final Supplier<DataComponentType<Boolean>> LEGACY_SHOULD_VOID_OVERFLOW = DATA_COMPONENT_TYPES.register("should_void_overflow",
+	public static final Supplier<DataComponentType<Boolean>> LEGACY_SHOULD_VOID_OVERFLOW = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "should_void_overflow",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<VoidType>> VOID_TYPE = DATA_COMPONENT_TYPES.register("void_type",
+	public static final Supplier<DataComponentType<VoidType>> VOID_TYPE = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "void_type",
 			() -> new DataComponentType.Builder<VoidType>().persistent(VoidType.CODEC).networkSynchronized(VoidType.STREAM_CODEC).build());
 
-	public static final Supplier<DataComponentType<AutomationDirection>> AUTOMATION_DIRECTION = DATA_COMPONENT_TYPES.register("automation_direction",
+	public static final Supplier<DataComponentType<AutomationDirection>> AUTOMATION_DIRECTION = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "automation_direction",
 			() -> new DataComponentType.Builder<AutomationDirection>().persistent(AutomationDirection.CODEC)
 					.networkSynchronized(AutomationDirection.STREAM_CODEC).build());
 
-	public static final Supplier<DataComponentType<Integer>> LEVEL = DATA_COMPONENT_TYPES.register("level",
+	public static final Supplier<DataComponentType<Integer>> LEVEL = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "level",
 			() -> new DataComponentType.Builder<Integer>().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.INT).build());
 
-	public static final Supplier<DataComponentType<Integer>> LEVELS_TO_STORE = DATA_COMPONENT_TYPES.register("levels_to_store",
+	public static final Supplier<DataComponentType<Integer>> LEVELS_TO_STORE = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "levels_to_store",
 			() -> new DataComponentType.Builder<Integer>().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.INT).build());
 
-	public static final Supplier<DataComponentType<Integer>> LEVELS_TO_TAKE = DATA_COMPONENT_TYPES.register("levels_to_take",
+	public static final Supplier<DataComponentType<Integer>> LEVELS_TO_TAKE = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "levels_to_take",
 			() -> new DataComponentType.Builder<Integer>().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.INT).build());
 
-	public static final Supplier<DataComponentType<Boolean>> MEND_ITEMS = DATA_COMPONENT_TYPES.register("mend_items",
+	public static final Supplier<DataComponentType<Boolean>> MEND_ITEMS = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "mend_items",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final DeferredHolder<DataComponentType<?>, DataComponentType<FilterAttributes>> FILTER_ATTRIBUTES = DATA_COMPONENT_TYPES
-			.register("filter_attributes", () -> new DataComponentType.Builder<FilterAttributes>().persistent(FilterAttributes.CODEC)
+	public static final Supplier<DataComponentType<FilterAttributes>> FILTER_ATTRIBUTES = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "filter_attributes", () -> new DataComponentType.Builder<FilterAttributes>().persistent(FilterAttributes.CODEC)
 					.networkSynchronized(FilterAttributes.STREAM_CODEC).build());
 
-	public static final DeferredHolder<DataComponentType<?>, DataComponentType<FilterAttributes>> INPUT_FILTER_ATTRIBUTES = DATA_COMPONENT_TYPES
-			.register("input_filter_attributes", () -> new DataComponentType.Builder<FilterAttributes>().persistent(FilterAttributes.CODEC)
+	public static final Supplier<DataComponentType<FilterAttributes>> INPUT_FILTER_ATTRIBUTES = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "input_filter_attributes", () -> new DataComponentType.Builder<FilterAttributes>().persistent(FilterAttributes.CODEC)
 					.networkSynchronized(FilterAttributes.STREAM_CODEC).build());
 
-	public static final DeferredHolder<DataComponentType<?>, DataComponentType<FilterAttributes>> FUEL_FILTER_ATTRIBUTES = DATA_COMPONENT_TYPES
-			.register("fuel_filter_attributes", () -> new DataComponentType.Builder<FilterAttributes>().persistent(FilterAttributes.CODEC)
+	public static final Supplier<DataComponentType<FilterAttributes>> FUEL_FILTER_ATTRIBUTES = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "fuel_filter_attributes", () -> new DataComponentType.Builder<FilterAttributes>().persistent(FilterAttributes.CODEC)
 					.networkSynchronized(FilterAttributes.STREAM_CODEC).build());
 
-	public static final Supplier<DataComponentType<List<AlchemyFilterAttribute>>> ALCHEMY_FILTER_ATTRIBUTES = DATA_COMPONENT_TYPES.register(
+	public static final Supplier<DataComponentType<List<AlchemyFilterAttribute>>> ALCHEMY_FILTER_ATTRIBUTES = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, 
 			"alchemy_filter_attributes",
 			() -> new DataComponentType.Builder<List<AlchemyFilterAttribute>>().persistent(Codec.list(AlchemyFilterAttribute.CODEC))
 					.networkSynchronized(AlchemyFilterAttribute.STREAM_CODEC.apply(ByteBufCodecs.list())).build());
 
-	public static final Supplier<DataComponentType<Boolean>> ENABLED = DATA_COMPONENT_TYPES.register("enabled",
+	public static final Supplier<DataComponentType<Boolean>> ENABLED = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "enabled",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<RepeatMode>> REPEAT_MODE = DATA_COMPONENT_TYPES.register("repeat_mode",
+	public static final Supplier<DataComponentType<RepeatMode>> REPEAT_MODE = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "repeat_mode",
 			() -> new DataComponentType.Builder<RepeatMode>().persistent(RepeatMode.CODEC).networkSynchronized(RepeatMode.STREAM_CODEC).build());
 
-	public static final Supplier<DataComponentType<Boolean>> SHUFFLE = DATA_COMPONENT_TYPES.register("shuffle",
+	public static final Supplier<DataComponentType<Boolean>> SHUFFLE = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "shuffle",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<Integer>> DISC_SLOT_ACTIVE = DATA_COMPONENT_TYPES.register("disc_slot_active",
+	public static final Supplier<DataComponentType<Integer>> DISC_SLOT_ACTIVE = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "disc_slot_active",
 			() -> new DataComponentType.Builder<Integer>().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.INT).build());
 
-	public static final Supplier<DataComponentType<Long>> DISC_FINISH_TIME = DATA_COMPONENT_TYPES.register("disc_finish_time",
+	public static final Supplier<DataComponentType<Long>> DISC_FINISH_TIME = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "disc_finish_time",
 			() -> new DataComponentType.Builder<Long>().persistent(Codec.LONG).networkSynchronized(ByteBufCodecs.VAR_LONG).build());
 
-	public static final Supplier<DataComponentType<Boolean>> MATCH_ALL_EFFECTS = DATA_COMPONENT_TYPES.register("match_all_effects",
+	public static final Supplier<DataComponentType<Boolean>> MATCH_ALL_EFFECTS = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "match_all_effects",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<Boolean>> MATCH_EFFECT_DURATION = DATA_COMPONENT_TYPES.register("match_effect_duration",
+	public static final Supplier<DataComponentType<Boolean>> MATCH_EFFECT_DURATION = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "match_effect_duration",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<Boolean>> MATCH_EFFECT_AMPLIFIER = DATA_COMPONENT_TYPES.register("match_effect_amplifier",
+	public static final Supplier<DataComponentType<Boolean>> MATCH_EFFECT_AMPLIFIER = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "match_effect_amplifier",
 			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
-	public static final Supplier<DataComponentType<EntityMatch>> ENTITY_MATCH = DATA_COMPONENT_TYPES.register("entity_match",
+	public static final Supplier<DataComponentType<EntityMatch>> ENTITY_MATCH = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "entity_match",
 			() -> new DataComponentType.Builder<EntityMatch>().persistent(EntityMatch.CODEC).networkSynchronized(EntityMatch.STREAM_CODEC).build());
 
-	public static final Supplier<DataComponentType<Map<ResourceKey<Recipe<?>>, Integer>>> RECIPES_USED = DATA_COMPONENT_TYPES.register("recipes_used",
+	public static final Supplier<DataComponentType<Map<ResourceKey<Recipe<?>>, Integer>>> RECIPES_USED = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "recipes_used",
 			() -> new DataComponentType.Builder<Map<ResourceKey<Recipe<?>>, Integer>>().persistent(CookingLogic.RECIPES_USED_CODEC)
 					.networkSynchronized(CookingLogic.RECIPES_USED_STREAM_CODEC).build());
 
-	public static final Supplier<DataComponentType<Float>> STORED_XP = DATA_COMPONENT_TYPES.register("stored_xp",
+	public static final Supplier<DataComponentType<Float>> STORED_XP = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "stored_xp",
 			() -> new DataComponentType.Builder<Float>().persistent(Codec.FLOAT).networkSynchronized(ByteBufCodecs.FLOAT).build());
 
-	public static final Supplier<DataComponentType<ItemContainerContents>> LENIENT_CONTAINER = DATA_COMPONENT_TYPES.register("lenient_container",
+	public static final Supplier<DataComponentType<ItemContainerContents>> LENIENT_CONTAINER = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "lenient_container",
 			() -> new DataComponentType.Builder<ItemContainerContents>().persistent(CodecHelper.LENIENT_ITEM_CONTAINER_CONTENTS_CODEC)
 					.networkSynchronized(ItemContainerContents.STREAM_CODEC).cacheEncoding().build());
 
-	public static void register(IEventBus modBus) {
-		DATA_COMPONENT_TYPES.addAlias(SophisticatedCore.getIdentifier("render_info_tag"), SophisticatedCore.getIdentifier("render_data"));
-		DATA_COMPONENT_TYPES.register(modBus);
+	// TODO(port): FLUID_FILTERS and FLUID_CONTENTS (SimpleFluidContent, NeoForge fluid) removed; re-add with a Fabric FluidVariant based content type.
+	public static void register() {
+		// TODO(port): render_info_tag alias for render_data was a NeoForge DeferredRegister alias; Fabric registries have no alias API, re-add if old saves need it.
 	}
 }

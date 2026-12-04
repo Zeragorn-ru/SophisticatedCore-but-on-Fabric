@@ -3,9 +3,9 @@ package net.p3pp3rf1y.sophisticatedcore.upgrades.blockconverter;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStacksResourceHandler;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeWrapperBase;
@@ -31,33 +31,33 @@ public abstract class BlockConverterUpgradeWrapper<U extends BlockConverterUpgra
 				if (slot == 0) {
 					ItemStack inputStack = stacks.getFirst();
 					if (inputStack.isEmpty()) {
-						upgrade.remove(ModCoreDataComponents.INPUT_ITEM);
+						upgrade.remove(ModCoreDataComponents.INPUT_ITEM.get());
 					} else {
-						upgrade.set(ModCoreDataComponents.INPUT_ITEM, SimpleItemContent.copyOf(inputStack));
+						upgrade.set(ModCoreDataComponents.INPUT_ITEM.get(), SimpleItemContent.copyOf(inputStack));
 					}
 				}
 				save();
 			}
 		};
-		ItemStack inputItem = upgrade.getOrDefault(ModCoreDataComponents.INPUT_ITEM, SimpleItemContent.EMPTY).copy();
-		inputInventory.set(0, ItemResource.of(inputItem), inputItem.getCount());
+		ItemStack inputItem = upgrade.getOrDefault(ModCoreDataComponents.INPUT_ITEM.get(), SimpleItemContent.EMPTY).copy();
+		inputInventory.set(0, ItemVariant.of(inputItem), inputItem.getCount());
 	}
 
-	public ResourceHandler<ItemResource> getInputInventory() {
+	public SlottedStorage<ItemVariant> getInputInventory() {
 		return inputInventory;
 	}
 
 	public void setRecipeId(@Nullable ResourceKey<Recipe<?>> recipeId) {
 		if (recipeId == null) {
-			upgrade.remove(ModCoreDataComponents.RECIPE_ID);
+			upgrade.remove(ModCoreDataComponents.RECIPE_ID.get());
 			return;
 		}
-		upgrade.set(ModCoreDataComponents.RECIPE_ID, recipeId);
+		upgrade.set(ModCoreDataComponents.RECIPE_ID.get(), recipeId);
 		save();
 	}
 
 	public Optional<ResourceKey<Recipe<?>>> getRecipeId() {
-		return Optional.ofNullable(upgrade.get(ModCoreDataComponents.RECIPE_ID));
+		return Optional.ofNullable(upgrade.get(ModCoreDataComponents.RECIPE_ID.get()));
 	}
 
 	@Override
@@ -66,27 +66,27 @@ public abstract class BlockConverterUpgradeWrapper<U extends BlockConverterUpgra
 	}
 
 	public boolean shouldShiftClickIntoStorage() {
-		return upgrade.getOrDefault(ModCoreDataComponents.SHIFT_CLICK_INTO_STORAGE, true);
+		return upgrade.getOrDefault(ModCoreDataComponents.SHIFT_CLICK_INTO_STORAGE.get(), true);
 	}
 
 	public void setShiftClickIntoStorage(boolean shiftClickIntoStorage) {
-		upgrade.set(ModCoreDataComponents.SHIFT_CLICK_INTO_STORAGE, shiftClickIntoStorage);
+		upgrade.set(ModCoreDataComponents.SHIFT_CLICK_INTO_STORAGE.get(), shiftClickIntoStorage);
 		save();
 	}
 
 	public boolean shouldRefillInput() {
-		return upgrade.getOrDefault(ModCoreDataComponents.REFILL_INPUT, false);
+		return upgrade.getOrDefault(ModCoreDataComponents.REFILL_INPUT.get(), false);
 	}
 
 	public void setRefillInput(boolean refillInput) {
-		upgrade.set(ModCoreDataComponents.REFILL_INPUT, refillInput);
+		upgrade.set(ModCoreDataComponents.REFILL_INPUT.get(), refillInput);
 		save();
 	}
 
 	public ItemStack extractFromStorage(ItemStack stack, boolean simulate) {
 		int extracted = simulate
-				? InventoryHelper.simulateExtractExact(storageWrapper.getInventoryHandler(), ItemResource.of(stack), stack.getCount())
-				: InventoryHelper.extract(storageWrapper.getInventoryHandler(), ItemResource.of(stack), stack.getCount());
+				? InventoryHelper.simulateExtractExact(storageWrapper.getInventoryHandler(), ItemVariant.of(stack), stack.getCount())
+				: InventoryHelper.extract(storageWrapper.getInventoryHandler(), ItemVariant.of(stack), stack.getCount());
 		return extracted == 0 ? ItemStack.EMPTY : stack.copyWithCount(extracted);
 	}
 }

@@ -1,6 +1,13 @@
 package net.p3pp3rf1y.sophisticatedcore.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -9,45 +16,33 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
-import net.minecraft.client.renderer.block.FluidModel;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.client.event.*;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
-import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
-import net.neoforged.neoforge.client.settings.IKeyConflictContext;
-import net.neoforged.neoforge.client.settings.KeyModifier;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.minecraft.world.item.TooltipFlag;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.api.IStashStorageItem;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.GuiHelper;
+import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.ContainerScreenAccess;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.GuiSoundHelper;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.TranslationHelper;
 import net.p3pp3rf1y.sophisticatedcore.client.init.ModParticles;
-import net.p3pp3rf1y.sophisticatedcore.client.render.BlockHighlightRenderHelper;
-import net.p3pp3rf1y.sophisticatedcore.client.render.BlockHighlightRenderer;
-import net.p3pp3rf1y.sophisticatedcore.client.render.ItemDisplayPreviewRenderState;
 import net.p3pp3rf1y.sophisticatedcore.client.render.ItemDisplayPreviewRenderer;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
-import net.p3pp3rf1y.sophisticatedcore.init.ModFluids;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStackKey;
-import net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox.StorageSoundHandler;
-import net.p3pp3rf1y.sophisticatedcore.util.RecipeHelper;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
-
-import static net.neoforged.neoforge.client.settings.KeyConflictContext.GUI;
 
 public class ClientEventHandler {
 	private ClientEventHandler() {
@@ -55,98 +50,93 @@ public class ClientEventHandler {
 
 	private static final int MIDDLE_BUTTON = 2;
 	private static final KeyMapping.Category SOPHISTICATEDCORE_CATEGORY = new KeyMapping.Category(SophisticatedCore.getIdentifier("main"));
+	// TODO(port): NeoForge KeyConflictContext is not ported; the screen type checks in the handlers below take its place
 	public static final KeyMapping SORT_KEYBIND = new KeyMapping(TranslationHelper.INSTANCE.translKeybind("sort"),
-			SophisticatedScreenKeyConflictContext.INSTANCE, InputConstants.Type.MOUSE.getOrCreate(MIDDLE_BUTTON), SOPHISTICATEDCORE_CATEGORY);
+			InputConstants.Type.MOUSE, MIDDLE_BUTTON, SOPHISTICATEDCORE_CATEGORY);
 	public static final KeyMapping TRANSFER_TO_STORAGE_KEYBIND = new KeyMapping(TranslationHelper.INSTANCE.translKeybind("transfer_to_storage"),
-			ContainerScreenKeyConflictContext.INSTANCE, InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_LEFT_BRACKET), SOPHISTICATEDCORE_CATEGORY);
+			InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_BRACKET, SOPHISTICATEDCORE_CATEGORY);
 	public static final KeyMapping TRANSFER_TO_INVENTORY_KEYBIND = new KeyMapping(TranslationHelper.INSTANCE.translKeybind("transfer_to_inventory"),
-			ContainerScreenKeyConflictContext.INSTANCE, InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_RIGHT_BRACKET), SOPHISTICATEDCORE_CATEGORY);
+			InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_BRACKET, SOPHISTICATEDCORE_CATEGORY);
 
-	public static void registerHandlers(IEventBus modBus) {
-		modBus.addListener(ModParticles::registerFactories);
-		modBus.addListener(ClientEventHandler::registerConditionalItemModelProperties);
-		modBus.addListener(ClientEventHandler::registerFluidClientExtension);
-		modBus.addListener(ClientEventHandler::registerFluidModels);
-		modBus.addListener(ClientEventHandler::registerKeyMappings);
-		modBus.addListener(ClientEventHandler::registerRenderPipelines);
-		modBus.addListener(ClientEventHandler::registerPictureInPictureRenderers);
-		IEventBus eventBus = NeoForge.EVENT_BUS;
-		eventBus.addListener(StorageSoundHandler::tick);
-		eventBus.addListener(StorageSoundHandler::onWorldUnload);
-		eventBus.addListener(ClientEventHandler::onDrawScreen);
-		eventBus.addListener(ClientEventHandler::onScreenForeground);
-		eventBus.addListener(ClientEventHandler::recipesReceived);
-		eventBus.addListener(ClientEventHandler::onItemTooltip);
-		eventBus.addListener(ClientEventHandler::handleGuiKeyPress);
-		eventBus.addListener(ClientEventHandler::handleGuiMouseKeyPress);
-		eventBus.addListener(ClientEventHandler::submitCustomGeometry);
-		eventBus.addListener(ClientEventHandler::onTickEnd);
+	/**
+	 * Registers all client-side handlers. Called from the client entrypoint.
+	 */
+	public static void register() {
+		ModParticles.register();
+		registerKeyMappings();
+		registerPictureInPictureRenderers();
+
+		// TODO(port): conditional item model property for EnderLinkerBound.MAP_CODEC (was RegisterConditionalItemModelPropertyEvent)
+		// TODO(port): XP fluid client rendering (IClientFluidTypeExtensions + RegisterFluidModelsEvent) via Fabric fluid render registry
+		// TODO(port): THICK_HIGHLIGHT_PIPELINE registration (was RegisterRenderPipelinesEvent)
+		// TODO(port): StorageSoundHandler.tick (was LevelTickEvent.Post) and onWorldUnload (was LevelEvent.Unload) need Fabric hooks
+		// TODO(port): RecipesReceivedEvent -> RecipeHelper.setRecipes(RecipeMap); no Fabric event for this yet
+		// TODO(port): BlockHighlightRenderer.submit (was SubmitCustomGeometryEvent) needs a Fabric world render hook
+
+		ClientTickEvents.END_CLIENT_TICK.register(client -> ItemStackKey.clearCache());
+		ItemTooltipCallback.EVENT.register(ClientEventHandler::onItemTooltip);
+		ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+			ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> !handleGuiKeyPress(s, event));
+			ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !handleGuiMouseKeyPress(s, event));
+			ScreenEvents.afterExtract(screen).register((s, guiGraphics, mouseX, mouseY, partialTick) -> onDrawScreen(s, guiGraphics, mouseX, mouseY));
+			ScreenEvents.afterForeground(screen).register((s, guiGraphics, mouseX, mouseY, partialTick) -> onScreenForeground(s, guiGraphics));
+		});
 	}
 
-	private static void registerConditionalItemModelProperties(RegisterConditionalItemModelPropertyEvent event) {
-		event.register(SophisticatedCore.getIdentifier("ender_linker_bound"), EnderLinkerBound.MAP_CODEC);
+	private static void registerKeyMappings() {
+		KeyMappingHelper.registerKeyMapping(SORT_KEYBIND);
+		KeyMappingHelper.registerKeyMapping(TRANSFER_TO_STORAGE_KEYBIND);
+		KeyMappingHelper.registerKeyMapping(TRANSFER_TO_INVENTORY_KEYBIND);
 	}
 
-	private static void onTickEnd(ClientTickEvent.Post event) {
-		ItemStackKey.clearCache();
+	private static void registerPictureInPictureRenderers() {
+		PictureInPictureRendererRegistry.register(context -> new ItemDisplayPreviewRenderer());
 	}
 
-	private static void submitCustomGeometry(SubmitCustomGeometryEvent event) {
-		float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
-		BlockHighlightRenderer.submit(event.getSubmitNodeCollector(), event.getPoseStack(), partialTick, event.getLevelRenderState().cameraRenderState.pos);
-	}
-
-	private static void registerRenderPipelines(RegisterRenderPipelinesEvent event) {
-		event.registerPipeline(BlockHighlightRenderHelper.THICK_HIGHLIGHT_PIPELINE);
-	}
-
-	private static void registerPictureInPictureRenderers(RegisterPictureInPictureRenderersEvent event) {
-		event.register(ItemDisplayPreviewRenderState.class, ItemDisplayPreviewRenderer::new);
-	}
-
-	private static void registerKeyMappings(RegisterKeyMappingsEvent event) {
-		event.registerCategory(SOPHISTICATEDCORE_CATEGORY);
-		event.register(SORT_KEYBIND);
-		event.register(TRANSFER_TO_STORAGE_KEYBIND);
-		event.register(TRANSFER_TO_INVENTORY_KEYBIND);
-	}
-
-	public static void handleGuiKeyPress(ScreenEvent.KeyPressed.Pre event) {
-		InputConstants.Key key = InputConstants.getKey(event.getKeyEvent());
-		boolean shiftDown = Minecraft.getInstance().hasShiftDown() || (event.getModifiers() & GLFW.GLFW_MOD_SHIFT) != 0;
-		if (SORT_KEYBIND.isActiveAndMatches(key) && tryCallSort(event.getScreen())) {
+	/**
+	 * @return true if the key press was handled and should not reach the screen
+	 */
+	public static boolean handleGuiKeyPress(Screen screen, KeyEvent event) {
+		InputConstants.Key key = InputConstants.getKey(event);
+		boolean shiftDown = Minecraft.getInstance().hasShiftDown() || (event.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0;
+		if (SORT_KEYBIND.matches(key) && tryCallSort(screen)) {
 			GuiSoundHelper.playButtonClickSound();
-			event.setCanceled(true);
-		} else if (isActiveAndMatchesIgnoringShift(TRANSFER_TO_STORAGE_KEYBIND, key) && tryCallTransferToStorage(event.getScreen(), !shiftDown)) {
+			return true;
+		} else if (isActiveAndMatchesIgnoringShift(TRANSFER_TO_STORAGE_KEYBIND, key) && tryCallTransferToStorage(screen, !shiftDown)) {
 			GuiSoundHelper.playButtonClickSound();
-			event.setCanceled(true);
-		} else if (isActiveAndMatchesIgnoringShift(TRANSFER_TO_INVENTORY_KEYBIND, key) && tryCallTransferToInventory(event.getScreen(), !shiftDown)) {
+			return true;
+		} else if (isActiveAndMatchesIgnoringShift(TRANSFER_TO_INVENTORY_KEYBIND, key) && tryCallTransferToInventory(screen, !shiftDown)) {
 			GuiSoundHelper.playButtonClickSound();
-			event.setCanceled(true);
+			return true;
 		}
+		return false;
 	}
 
-	public static void handleGuiMouseKeyPress(ScreenEvent.MouseButtonPressed.Pre event) {
-		InputConstants.Key input = InputConstants.Type.MOUSE.getOrCreate(event.getButton());
-		if (SORT_KEYBIND.isActiveAndMatches(input) && tryCallSort(event.getScreen())) {
+	/**
+	 * @return true if the mouse click was handled and should not reach the screen
+	 */
+	public static boolean handleGuiMouseKeyPress(Screen screen, MouseButtonEvent event) {
+		InputConstants.Key input = InputConstants.Type.MOUSE.getOrCreate(event.button());
+		if (SORT_KEYBIND.matches(input) && tryCallSort(screen)) {
 			GuiSoundHelper.playButtonClickSound();
-			event.setCanceled(true);
+			return true;
 		} else if (isActiveAndMatchesIgnoringShift(TRANSFER_TO_STORAGE_KEYBIND, input)
-				&& tryCallTransferToStorage(event.getScreen(), !Minecraft.getInstance().hasShiftDown())) {
+				&& tryCallTransferToStorage(screen, !Minecraft.getInstance().hasShiftDown())) {
 			GuiSoundHelper.playButtonClickSound();
-			event.setCanceled(true);
+			return true;
 		} else if (isActiveAndMatchesIgnoringShift(TRANSFER_TO_INVENTORY_KEYBIND, input)
-				&& tryCallTransferToInventory(event.getScreen(), !Minecraft.getInstance().hasShiftDown())) {
+				&& tryCallTransferToInventory(screen, !Minecraft.getInstance().hasShiftDown())) {
 			GuiSoundHelper.playButtonClickSound();
-			event.setCanceled(true);
+			return true;
 		}
+		return false;
 	}
 
 	public static boolean isActiveAndMatchesIgnoringShift(KeyMapping keyMapping, InputConstants.Key key) {
 		Minecraft mc = Minecraft.getInstance();
-		return keyMapping.isActiveAndMatches(key)
-				|| key != InputConstants.UNKNOWN && key.equals(keyMapping.getKey()) && keyMapping.getKeyConflictContext().isActive()
-						&& keyMapping.getKeyModifier() == KeyModifier.NONE && mc.hasShiftDown() && !mc.hasControlDown() && !mc.hasAltDown();
+		return keyMapping.matches(key)
+				|| key != InputConstants.UNKNOWN && key.equals(KeyMappingHelper.getBoundKeyOf(keyMapping))
+						&& mc.hasShiftDown() && !mc.hasControlDown() && !mc.hasAltDown();
 	}
 
 	private static boolean tryCallTransferToStorage(Screen gui, boolean transferAll) {
@@ -180,25 +170,20 @@ public class ClientEventHandler {
 		return false;
 	}
 
-	private static void recipesReceived(RecipesReceivedEvent event) {
-		RecipeHelper.setRecipes(event.getRecipeMap());
-	}
-
-	private static void onDrawScreen(ScreenEvent.Render.Post event) {
+	private static void onDrawScreen(Screen gui, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
 		Minecraft mc = Minecraft.getInstance();
-		Screen gui = mc.gui.screen();
 		if (!(gui instanceof AbstractContainerScreen<?> containerGui) || gui instanceof CreativeModeInventoryScreen || mc.player == null) {
 			return;
 		}
 		ItemStack held = containerGui.getMenu().getCarried();
 		if (!held.isEmpty()) {
-			renderStashTooltip(event, containerGui, held);
+			renderStashTooltip(guiGraphics, mouseX, mouseY, containerGui, held);
 		}
 	}
 
-	private static void onScreenForeground(ScreenEvent.Render.Foreground event) {
+	private static void onScreenForeground(Screen screen, GuiGraphicsExtractor guiGraphics) {
 		Minecraft mc = Minecraft.getInstance();
-		if (!(event.getScreen() instanceof AbstractContainerScreen<?> containerGui)) {
+		if (!(screen instanceof AbstractContainerScreen<?> containerGui)) {
 			return;
 		}
 		if (containerGui instanceof CreativeModeInventoryScreen || mc.player == null) {
@@ -206,20 +191,20 @@ public class ClientEventHandler {
 		}
 		AbstractContainerMenu menu = containerGui.getMenu();
 		LinkerCraftingDiagnostics.requestIfChanged(menu);
-		renderLinkerCraftingDiagnostics(event.getGuiGraphics(), menu);
+		renderLinkerCraftingDiagnostics(guiGraphics, menu);
 		ItemStack held = menu.getCarried();
 		if (held.isEmpty()) {
 			return;
 		}
 
-		Slot under = containerGui.getSlotUnderMouse();
+		Slot under = ContainerScreenAccess.getSlotUnderMouse(containerGui);
 		for (Slot s : menu.slots) {
 			ItemStack stack = s.getItem();
 			if (s == under || stack.isEmpty()) {
 				continue;
 			}
 			getStashResult(stack, held).filter(stashResult -> s.mayPickup(mc.player))
-					.ifPresent(stashResult -> renderStashSign(mc, event.getGuiGraphics(), containerGui, s, stack, stashResult));
+					.ifPresent(stashResult -> renderStashSign(mc, guiGraphics, containerGui, s, stack, stashResult));
 		}
 	}
 
@@ -238,36 +223,36 @@ public class ClientEventHandler {
 		}
 	}
 
-	private static void onItemTooltip(ItemTooltipEvent event) {
+	private static void onItemTooltip(ItemStack itemStack, Item.TooltipContext context, TooltipFlag flag, List<Component> lines) {
 		if (!(Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> screen)) {
 			return;
 		}
-		Slot slot = screen.getSlotUnderMouse();
-		if (slot == null || slot.getItem() != event.getItemStack()) {
+		Slot slot = ContainerScreenAccess.getSlotUnderMouse(screen);
+		if (slot == null || slot.getItem() != itemStack) {
 			return;
 		}
 		String statusMessage = LinkerCraftingDiagnostics.getStatusMessage(slot.index);
 		if (statusMessage != null) {
-			event.getToolTip().add(TranslationHelper.INSTANCE.translStatusMessage(statusMessage).withStyle(ChatFormatting.RED));
+			lines.add(TranslationHelper.INSTANCE.translStatusMessage(statusMessage).withStyle(ChatFormatting.RED));
 		}
 	}
 
-	private static void renderStashTooltip(ScreenEvent.Render.Post event, AbstractContainerScreen<?> containerGui, ItemStack held) {
-		Slot under = containerGui.getSlotUnderMouse();
+	private static void renderStashTooltip(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, AbstractContainerScreen<?> containerGui, ItemStack held) {
+		Slot under = ContainerScreenAccess.getSlotUnderMouse(containerGui);
 		if (under != null) {
 			ItemStack inInventory = under.getItem();
 			if (inInventory.getCount() == 1 && inInventory.getItem() instanceof IStashStorageItem stashStorageItem) {
-				renderSpecialTooltip(event, event.getGuiGraphics(), held, getStashTooltip(inInventory, held, stashStorageItem));
+				renderSpecialTooltip(guiGraphics, mouseX, mouseY, containerGui, held, getStashTooltip(inInventory, held, stashStorageItem));
 			} else if (held.getItem() instanceof IStashStorageItem stashStorageItem) {
-				renderSpecialTooltip(event, event.getGuiGraphics(), inInventory, getStashTooltip(held, inInventory, stashStorageItem));
+				renderSpecialTooltip(guiGraphics, mouseX, mouseY, containerGui, inInventory, getStashTooltip(held, inInventory, stashStorageItem));
 			}
 		}
 	}
 
 	private static void renderStashSign(Minecraft mc, GuiGraphicsExtractor guiGraphics, AbstractContainerScreen<?> containerGui, Slot s, ItemStack stack,
 			IStashStorageItem.StashResult stashResult) {
-		int x = containerGui.getGuiLeft() + s.x;
-		int y = containerGui.getGuiTop() + s.y;
+		int x = ContainerScreenAccess.getGuiLeft(containerGui) + s.x;
+		int y = ContainerScreenAccess.getGuiTop(containerGui) + s.y;
 
 		int color = ARGB.opaque(stashResult == IStashStorageItem.StashResult.MATCH_AND_SPACE ? TextColor.GREEN.getValue() : 0xFFFF00);
 		if (stack.getItem() instanceof IStashStorageItem) {
@@ -277,11 +262,9 @@ public class ClientEventHandler {
 		}
 	}
 
-	private static void renderSpecialTooltip(ScreenEvent.Render.Post event, GuiGraphicsExtractor guiGraphics, ItemStack stack,
+	private static void renderSpecialTooltip(GuiGraphicsExtractor guiGraphics, int x, int y, Screen screen, ItemStack stack,
 			Optional<TooltipComponent> tooltipComponent) {
-		int x = event.getMouseX();
-		int y = event.getMouseY();
-		GuiHelper.extractTooltip(event.getScreen(), guiGraphics, stack,
+		GuiHelper.extractTooltip(screen, guiGraphics, stack,
 				Collections.singletonList(Component.translatable(TranslationHelper.INSTANCE.translItemTooltip("storage") + ".right_click_to_add_to_storage")),
 				tooltipComponent, x, y);
 	}
@@ -314,57 +297,5 @@ public class ClientEventHandler {
 			return Optional.empty();
 		}
 		return stashStorageItem.getInventoryTooltip(potentialStashStorage);
-	}
-
-	private static void registerFluidClientExtension(RegisterClientExtensionsEvent event) {
-		event.registerFluidType(new IClientFluidTypeExtensions() {
-			private static final Identifier XP_STILL_TEXTURE = Identifier.fromNamespaceAndPath(SophisticatedCore.MOD_ID, "block/xp_still");
-			private static final Identifier XP_FLOWING_TEXTURE = Identifier.fromNamespaceAndPath(SophisticatedCore.MOD_ID, "block/xp_flowing");
-
-			public Identifier getStillTexture() {
-				return XP_STILL_TEXTURE;
-			}
-
-			public Identifier getFlowingTexture() {
-				return XP_FLOWING_TEXTURE;
-			}
-		}, ModFluids.XP_FLUID_TYPE.get());
-	}
-
-	private static void registerFluidModels(RegisterFluidModelsEvent event) {
-		event.register(
-				new FluidModel.Unbaked(
-						new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(SophisticatedCore.MOD_ID, "block/xp_still")),
-						new net.minecraft.client.resources.model.sprite.Material(Identifier.fromNamespaceAndPath(SophisticatedCore.MOD_ID, "block/xp_flowing")),
-						null, (net.neoforged.neoforge.client.fluid.FluidTintSource) fluidState -> 0xD9FFFFFF),
-				ModFluids.XP_STILL.get(), ModFluids.XP_FLOWING.get());
-	}
-
-	private static class SophisticatedScreenKeyConflictContext implements IKeyConflictContext {
-		public static final SophisticatedScreenKeyConflictContext INSTANCE = new SophisticatedScreenKeyConflictContext();
-
-		@Override
-		public boolean isActive() {
-			return GUI.isActive() && Minecraft.getInstance().gui.screen() instanceof StorageScreenBase<?>;
-		}
-
-		@Override
-		public boolean conflicts(IKeyConflictContext other) {
-			return this == other;
-		}
-	}
-
-	private static class ContainerScreenKeyConflictContext implements IKeyConflictContext {
-		public static final ContainerScreenKeyConflictContext INSTANCE = new ContainerScreenKeyConflictContext();
-
-		@Override
-		public boolean isActive() {
-			return GUI.isActive() && Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?>;
-		}
-
-		@Override
-		public boolean conflicts(IKeyConflictContext other) {
-			return this == other;
-		}
 	}
 }

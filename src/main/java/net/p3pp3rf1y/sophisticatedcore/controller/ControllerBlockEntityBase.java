@@ -8,20 +8,23 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.transfer.EmptyResourceHandler;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.api.IIOFilterUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.inventory.IInsertBlockOverride;
+import net.p3pp3rf1y.sophisticatedcore.inventory.EmptyItemResourceHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ITrackedContentsItemResourceHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStackKey;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
@@ -34,7 +37,7 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-public abstract class ControllerBlockEntityBase extends BlockEntity implements ResourceHandler<ItemResource>, IInsertBlockOverride {
+public abstract class ControllerBlockEntityBase extends BlockEntity implements SlottedStorage<ItemVariant>, IInsertBlockOverride {
 	private static final long INVALID_SLOT_LOG_INTERVAL_TICKS = 20;
 	private static final int INVALID_SLOT_REFRESH_THRESHOLD = 2;
 	private static final long INVALID_SLOT_REFRESH_COOLDOWN_TICKS = 40;
@@ -74,7 +77,7 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 	private Set<BlockPos> connectingBlocks = new TreeSet<>(distanceComparator);
 	private Set<BlockPos> nonConnectingBlocks = new TreeSet<>(distanceComparator);
 
-	private WeakReference<ResourceHandler<ItemResource>>[] cachedHandlers = new WeakReference[0];
+	private WeakReference<ITrackedContentsItemResourceHandler>[] cachedHandlers = new WeakReference[0];
 	private long lastInvalidSlotLogTime = -INVALID_SLOT_LOG_INTERVAL_TICKS;
 	private long lastInvalidSlotRefreshTime = -INVALID_SLOT_REFRESH_COOLDOWN_TICKS;
 	private int invalidSlotIncidentCount = 0;
@@ -111,9 +114,10 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 		WorldHelper.notifyBlockUpdate(this);
 	}
 
+	// TODO(port): NeoForge onLoad() hook; vanilla reaches this through setLevel once the block entity is in a level.
 	@Override
-	public void onLoad() {
-		super.onLoad();
+	public void setLevel(Level newLevel) {
+		super.setLevel(newLevel);
 		if (level != null && !level.isClientSide()) {
 			runtimeUnloaded = false;
 			releaseRuntimeListeners();
@@ -949,9 +953,65 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 		super(blockEntityType, pos, state);
 	}
 
-	@Override
 	public int size() {
 		return totalSlots;
+	}
+
+	@Override
+	public int getSlotCount() {
+		return size();
+	}
+
+	@Override
+	public SingleSlotStorage<ItemVariant> getSlot(int slot) {
+		return new ControllerSlotView(slot);
+	}
+
+	@Override
+	public Iterator<StorageView<ItemVariant>> iterator() {
+		List<StorageView<ItemVariant>> views = new ArrayList<>(size());
+		for (int slot = 0; slot < size(); slot++) {
+			views.add(getSlot(slot));
+		}
+		return views.iterator();
+	}
+
+	private class ControllerSlotView implements SingleSlotStorage<ItemVariant> {
+		private final int slot;
+
+		private ControllerSlotView(int slot) {
+			this.slot = slot;
+		}
+
+		@Override
+		public long insert(ItemVariant resource, long maxAmount, TransactionContext transaction) {
+			return ControllerBlockEntityBase.this.insert(slot, resource, (int) Math.min(maxAmount, Integer.MAX_VALUE), transaction);
+		}
+
+		@Override
+		public long extract(ItemVariant resource, long maxAmount, TransactionContext transaction) {
+			return ControllerBlockEntityBase.this.extract(slot, resource, (int) Math.min(maxAmount, Integer.MAX_VALUE), transaction);
+		}
+
+		@Override
+		public boolean isResourceBlank() {
+			return getResource().isBlank();
+		}
+
+		@Override
+		public ItemVariant getResource() {
+			return ControllerBlockEntityBase.this.getResource(slot);
+		}
+
+		@Override
+		public long getAmount() {
+			return getAmountAsLong(slot);
+		}
+
+		@Override
+		public long getCapacity() {
+			return getCapacityAsLong(slot, getResource());
+		}
 	}
 
 	boolean canReceiveStorageUpdates(BlockPos storagePos) {
@@ -971,9 +1031,9 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 		return -1;
 	}
 
-	protected ResourceHandler<ItemResource> getHandlerFromIndex(int index) {
+	protected ITrackedContentsItemResourceHandler getHandlerFromIndex(int index) {
 		if (runtimeUnloaded || index < 0 || index >= storageKeys.size()) {
-			return EmptyResourceHandler.instance();
+			return EmptyItemResourceHandler.INSTANCE;
 		}
 		if (index >= cachedHandlers.length) {
 			cachedHandlers = Arrays.copyOf(cachedHandlers, index + 1);
@@ -981,18 +1041,18 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 		BlockPos sourcePos = listenerSourcePositions.get(storageKeys.get(index));
 		if (sourcePos != null && WorldHelper.getLoadedBlockEntity(level, sourcePos, IControllableStorage.class).isEmpty()) {
 			cachedHandlers[index] = null;
-			return EmptyResourceHandler.instance();
+			return EmptyItemResourceHandler.INSTANCE;
 		}
 
 		if (cachedHandlers[index] != null) {
-			ResourceHandler<ItemResource> handler = cachedHandlers[index].get();
+			ITrackedContentsItemResourceHandler handler = cachedHandlers[index].get();
 			if (handler != null) {
 				return handler;
 			}
 		}
 
-		ResourceHandler<ItemResource> handler = getWrapperValueFromHolder(storageKeys.get(index),
-				storageWrapper -> (ResourceHandler<ItemResource>) storageWrapper.getInventoryForInputOutput()).orElse(EmptyResourceHandler.instance());
+		ITrackedContentsItemResourceHandler handler = getWrapperValueFromHolder(storageKeys.get(index),
+				storageWrapper -> storageWrapper.getInventoryForInputOutput()).orElse(EmptyItemResourceHandler.INSTANCE);
 		cachedHandlers[index] = new WeakReference<>(handler);
 
 		return handler;
@@ -1005,27 +1065,25 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 		return slot - baseIndexes.get(index - 1);
 	}
 
-	@Override
-	public ItemResource getResource(int slot) {
+	public ItemVariant getResource(int slot) {
 		if (isSlotIndexInvalid(slot)) {
-			return ItemResource.EMPTY;
+			return ItemVariant.blank();
 		}
 		int handlerIndex = getIndexForSlot(slot);
-		ResourceHandler<ItemResource> handler = getHandlerFromIndex(handlerIndex);
+		ITrackedContentsItemResourceHandler handler = getHandlerFromIndex(handlerIndex);
 		slot = getSlotFromIndex(slot, handlerIndex);
 		if (validateHandlerSlotIndex(handler, handlerIndex, slot, "getResource")) {
 			return handler.getResource(slot);
 		}
-		return ItemResource.EMPTY;
+		return ItemVariant.blank();
 	}
 
-	@Override
 	public long getAmountAsLong(int i) {
 		if (isSlotIndexInvalid(i)) {
 			return 0;
 		}
 		int handlerIndex = getIndexForSlot(i);
-		ResourceHandler<ItemResource> handler = getHandlerFromIndex(handlerIndex);
+		ITrackedContentsItemResourceHandler handler = getHandlerFromIndex(handlerIndex);
 		i = getSlotFromIndex(i, handlerIndex);
 		if (validateHandlerSlotIndex(handler, handlerIndex, i, "getAmountAsLong")) {
 			return handler.getAmountAsLong(i);
@@ -1037,7 +1095,7 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 		return slot < 0 || slot >= totalSlots;
 	}
 
-	private boolean validateHandlerSlotIndex(ResourceHandler<ItemResource> handler, int handlerIndex, int slot, String methodName) {
+	private boolean validateHandlerSlotIndex(ITrackedContentsItemResourceHandler handler, int handlerIndex, int slot, String methodName) {
 		if (slot >= 0 && slot < handler.size()) {
 			return true;
 		}
@@ -1168,31 +1226,30 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 		}
 	}
 
-	@Override
-	public int insert(int index, ItemResource resource, int amount, TransactionContext transactionContext) {
-		if (isSlotIndexInvalid(index) || resource.isEmpty() || amount <= 0) {
+	public int insert(int index, ItemVariant resource, int amount, TransactionContext transactionContext) {
+		if (isSlotIndexInvalid(index) || resource.isBlank() || amount <= 0) {
 			return 0;
 		}
 		int handlerIndex = getIndexForSlot(index);
-		ResourceHandler<ItemResource> handler = getHandlerFromIndex(handlerIndex);
+		ITrackedContentsItemResourceHandler handler = getHandlerFromIndex(handlerIndex);
 		index = getSlotFromIndex(index, handlerIndex);
 		if (validateHandlerSlotIndex(handler, handlerIndex, index,
-				"insert(int index, ItemResource resource, int amount, TransactionContext transactionContext)")) {
-			return handler.insert(index, resource, amount, transactionContext);
+				"insert(int index, ItemVariant resource, int amount, TransactionContext transactionContext)")) {
+			return (int) handler.insert(index, resource, amount, transactionContext);
 		}
 		return 0;
 	}
 
 	@Override
-	public int insert(ItemResource resource, int amount, TransactionContext transaction) {
-		return insertItem(resource, amount, transaction, true);
+	public long insert(ItemVariant resource, long amount, TransactionContext transaction) {
+		return insertItem(resource, (int) Math.min(amount, Integer.MAX_VALUE), transaction, true);
 	}
 
 	protected int insertItem(ItemStack stack, TransactionContext tx, boolean insertIntoAnyEmpty) {
-		return insertItem(ItemResource.of(stack), stack.getCount(), tx, insertIntoAnyEmpty);
+		return insertItem(ItemVariant.of(stack), stack.getCount(), tx, insertIntoAnyEmpty);
 	}
 
-	protected int insertItem(ItemResource resource, int amount, TransactionContext tx, boolean insertIntoAnyEmpty) {
+	protected int insertItem(ItemVariant resource, int amount, TransactionContext tx, boolean insertIntoAnyEmpty) {
 		ItemStackKey stackKey = ItemStackKey.of(resource);
 		int inserted = 0;
 
@@ -1236,18 +1293,18 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 		return inserted + insertIntoStorageKeys(emptySlotStorageKeys, filteredInputStorageKeys, resource, amount - inserted, tx, false);
 	}
 
-	private int insertIntoStoragesThatMatchStack(ItemResource resource, int amount, ItemStackKey stackKey, TransactionContext tx) {
+	private int insertIntoStoragesThatMatchStack(ItemVariant resource, int amount, ItemStackKey stackKey, TransactionContext tx) {
 		if (stackStorageKeys.containsKey(stackKey)) {
 			return insertIntoStorageKeys(stackStorageKeys.get(stackKey), resource, amount, tx, false);
 		}
 		return 0;
 	}
 
-	private int insertIntoStoragesThatMatchItem(ItemResource resource, int amount, TransactionContext tx) {
+	private int insertIntoStoragesThatMatchItem(ItemVariant resource, int amount, TransactionContext tx) {
 		int inserted = 0;
 		if (!emptySlotStorageKeys.isEmpty() && itemStackKeys.containsKey(resource.getItem())) {
 			Set<ItemStackKey> matchingStackKeys = itemStackKeys.get(resource.getItem());
-			if (amount > resource.getMaxStackSize()) {
+			if (amount > resource.toStack().getMaxStackSize()) {
 				matchingStackKeys = new LinkedHashSet<>(matchingStackKeys); // to prevent CME when larger than maxStackSize stack causes new key to be added to
 																			// set which then continues to be iterated on
 			}
@@ -1275,12 +1332,12 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 				}));
 	}
 
-	private int insertIntoStorageKeys(Set<ControllerStorageKey> storageKeys, ItemResource resource, int amount, TransactionContext tx,
+	private int insertIntoStorageKeys(Set<ControllerStorageKey> storageKeys, ItemVariant resource, int amount, TransactionContext tx,
 			boolean checkHasEmptySlotFirst) {
 		return insertIntoStorageKeys(storageKeys, Collections.emptySet(), resource, amount, tx, checkHasEmptySlotFirst);
 	}
 
-	private int insertIntoStorageKeys(Set<ControllerStorageKey> storageKeys, Set<ControllerStorageKey> storageKeysToSkip, ItemResource resource, int amount,
+	private int insertIntoStorageKeys(Set<ControllerStorageKey> storageKeys, Set<ControllerStorageKey> storageKeysToSkip, ItemVariant resource, int amount,
 			TransactionContext tx, boolean checkHasEmptySlotFirst) {
 		int inserted = 0;
 		for (ControllerStorageKey storageKey : new LinkedHashSet<>(storageKeys)) {
@@ -1295,7 +1352,7 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 		return inserted;
 	}
 
-	private int insertIntoStorage(ControllerStorageKey storageKey, ItemResource resource, int amount, TransactionContext tx) {
+	private int insertIntoStorage(ControllerStorageKey storageKey, ItemVariant resource, int amount, TransactionContext tx) {
 		// The durable group key may outlive its anchor; keep the position hook for live anchors.
 		if (getStorageKey(storageKey.position()).equals(storageKey)) {
 			return insertIntoStorage(storageKey.position(), resource, amount, tx);
@@ -1303,37 +1360,40 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 		return insertIntoStorageByKey(storageKey, resource, amount, tx);
 	}
 
-	protected int insertIntoStorage(BlockPos storagePos, ItemResource resource, int amount, TransactionContext tx) {
+	protected int insertIntoStorage(BlockPos storagePos, ItemVariant resource, int amount, TransactionContext tx) {
 		return insertIntoStorageByKey(getStorageKey(storagePos), resource, amount, tx);
 	}
 
-	private int insertIntoStorageByKey(ControllerStorageKey storageKey, ItemResource resource, int amount, TransactionContext tx) {
+	private int insertIntoStorageByKey(ControllerStorageKey storageKey, ItemVariant resource, int amount, TransactionContext tx) {
 		Integer idx = storageKeyIndexes.get(storageKey);
 		if (idx == null) {
 			return 0;
 		}
 
-		ResourceHandler<ItemResource> handler = getHandlerFromIndex(idx);
-		return handler.insert(resource, amount, tx);
+		ITrackedContentsItemResourceHandler handler = getHandlerFromIndex(idx);
+		return (int) handler.insert(resource, amount, tx);
 	}
 
-	@Override
-	public int extract(int index, ItemResource resource, int amount, TransactionContext tx) {
+	public int extract(int index, ItemVariant resource, int amount, TransactionContext tx) {
 		if (isSlotIndexInvalid(index)) {
 			return 0;
 		}
 		int handlerIndex = getIndexForSlot(index);
-		ResourceHandler<ItemResource> handler = getHandlerFromIndex(handlerIndex);
+		ITrackedContentsItemResourceHandler handler = getHandlerFromIndex(handlerIndex);
 		index = getSlotFromIndex(index, handlerIndex);
-		if (validateHandlerSlotIndex(handler, handlerIndex, index, "extract(int index, ItemResource resource, int amount, TransactionContext tx)")) {
-			return handler.extract(index, resource, amount, tx);
+		if (validateHandlerSlotIndex(handler, handlerIndex, index, "extract(int index, ItemVariant resource, int amount, TransactionContext tx)")) {
+			return (int) handler.extract(index, resource, amount, tx);
 		}
 		return 0;
 	}
 
 	@Override
-	public int extract(ItemResource resource, int amount, TransactionContext tx) {
-		if (resource.isEmpty() || amount <= 0) {
+	public long extract(ItemVariant resource, long amount, TransactionContext tx) {
+		return extract(resource, (int) Math.min(amount, Integer.MAX_VALUE), tx);
+	}
+
+	public int extract(ItemVariant resource, int amount, TransactionContext tx) {
+		if (resource.isBlank() || amount <= 0) {
 			return 0;
 		}
 		int extracted = 0;
@@ -1348,7 +1408,7 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 		return extracted;
 	}
 
-	private int extractFromStorages(ItemStackKey stackKey, ItemResource resource, int amount, TransactionContext tx) {
+	private int extractFromStorages(ItemStackKey stackKey, ItemVariant resource, int amount, TransactionContext tx) {
 		int extracted = 0;
 		Set<ControllerStorageKey> storageKeysCopy = new LinkedHashSet<>(stackStorageKeys.get(stackKey)); // to prevent CME if extraction changes tracked stacks
 		for (ControllerStorageKey storageKey : storageKeysCopy) {
@@ -1360,42 +1420,39 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 		return extracted;
 	}
 
-	private int extractFromStorage(ControllerStorageKey storageKey, ItemResource resource, int amount, TransactionContext tx) {
+	private int extractFromStorage(ControllerStorageKey storageKey, ItemVariant resource, int amount, TransactionContext tx) {
 		Integer index = storageKeyIndexes.get(storageKey);
-		return index == null ? 0 : getHandlerFromIndex(index).extract(resource, amount, tx);
+		return index == null ? 0 : (int) getHandlerFromIndex(index).extract(resource, amount, tx);
 	}
 
-	@Override
-	public long getCapacityAsLong(int index, ItemResource resource) {
+	public long getCapacityAsLong(int index, ItemVariant resource) {
 		if (isSlotIndexInvalid(index)) {
 			return 0;
 		}
 		int handlerIndex = getIndexForSlot(index);
-		ResourceHandler<ItemResource> handler = getHandlerFromIndex(handlerIndex);
+		ITrackedContentsItemResourceHandler handler = getHandlerFromIndex(handlerIndex);
 		index = getSlotFromIndex(index, handlerIndex);
-		if (validateHandlerSlotIndex(handler, handlerIndex, index, "getCapacityAsLong(int index, ItemResource resource)")) {
+		if (validateHandlerSlotIndex(handler, handlerIndex, index, "getCapacityAsLong(int index, ItemVariant resource)")) {
 			return handler.getCapacityAsLong(index, resource);
 		}
 		return 0;
 	}
 
-	@Override
-	public boolean isValid(int index, ItemResource resource) {
+	public boolean isValid(int index, ItemVariant resource) {
 		if (isSlotIndexInvalid(index)) {
 			return false;
 		}
 		int handlerIndex = getIndexForSlot(index);
-		ResourceHandler<ItemResource> handler = getHandlerFromIndex(handlerIndex);
+		ITrackedContentsItemResourceHandler handler = getHandlerFromIndex(handlerIndex);
 		index = getSlotFromIndex(index, handlerIndex);
-		if (validateHandlerSlotIndex(handler, handlerIndex, index, "isValid(int index, ItemResource resource)")) {
+		if (validateHandlerSlotIndex(handler, handlerIndex, index, "isValid(int index, ItemVariant resource)")) {
 			return handler.isValid(index, resource);
 		}
 		return false;
 	}
 
-	@Override
+	// TODO(port): NeoForge onChunkUnloaded() hook; wire to ServerChunkEvents.CHUNK_UNLOAD (or equivalent) at mod init.
 	public void onChunkUnloaded() {
-		super.onChunkUnloaded();
 		runtimeUnloaded = true;
 		releaseRuntimeListeners();
 		listenerSourcePositions.clear();
@@ -1539,7 +1596,7 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 	}
 
 	public boolean hasMatchingFilter(ItemStack stack) {
-		try (Transaction tx = Transaction.openRoot()) {
+		try (Transaction tx = Transaction.openOuter()) {
 			return hasMatchingFilter(stack, tx);
 		}
 	}
@@ -1548,13 +1605,13 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements R
 		if (stack.isEmpty()) {
 			return false;
 		}
-		ItemResource resource = ItemResource.of(stack);
+		ItemVariant resource = ItemVariant.of(stack);
 		Set<ControllerStorageKey> storageKeysCopy = new LinkedHashSet<>(filteredInputStorageKeys);
 		for (ControllerStorageKey storageKey : storageKeysCopy) {
 			if (!emptySlotStorageKeys.contains(storageKey)) {
 				continue;
 			}
-			try (Transaction nestedTx = Transaction.open(tx)) {
+			try (Transaction nestedTx = Transaction.openNested(tx)) {
 				if (insertIntoStorage(storageKey, resource, 1, nestedTx) == 1) {
 					return true;
 				}

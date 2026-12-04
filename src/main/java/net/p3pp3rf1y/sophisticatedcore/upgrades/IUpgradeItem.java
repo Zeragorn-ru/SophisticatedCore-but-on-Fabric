@@ -84,7 +84,7 @@ public interface IUpgradeItem<T extends IUpgradeWrapper> {
 			AtomicInteger conflictingCount = new AtomicInteger(0);
 			Set<Integer> conflictingSlots = new HashSet<>();
 			InventoryHelper.iterate(storageWrapper.getUpgradeHandler(), (slot, resource, amount) -> {
-				if (slot != excludeUpgradeSlot && !resource.isEmpty() && conflictDefinition.isConflictingItem.test(resource.getItem())) {
+				if (slot != excludeUpgradeSlot && !resource.isBlank() && conflictDefinition.isConflictingItem.test(resource.getItem())) {
 					conflictingCount.incrementAndGet();
 					conflictingSlots.add(slot);
 				}

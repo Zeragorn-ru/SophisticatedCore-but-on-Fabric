@@ -5,7 +5,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.PortConfigSpec;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.FilteredUpgradeConfigBase;
 import net.p3pp3rf1y.sophisticatedcore.util.RecipeHelper;
 
@@ -23,15 +23,15 @@ import java.util.regex.Pattern;
 public class CompactingUpgradeConfig extends FilteredUpgradeConfigBase {
 	private static final String COMPACTING_SHAPE_OVERRIDE_MATCHER = "([a-z0-9_.-]+:[a-z0-9_/.-]+)=([01/]+)";
 
-	public final ModConfigSpec.ConfigValue<List<? extends String>> additionalCompactingShapes;
-	public final ModConfigSpec.ConfigValue<List<? extends String>> additionalCompactingShapeOverrides;
+	public final PortConfigSpec.ConfigValue<List<? extends String>> additionalCompactingShapes;
+	public final PortConfigSpec.ConfigValue<List<? extends String>> additionalCompactingShapeOverrides;
 
 	@Nullable
 	private List<RecipeHelper.CompactingRecipeShape> additionalCompactingShapesList = null;
 	@Nullable
 	private Map<Item, List<RecipeHelper.CompactingRecipeShape>> additionalCompactingShapeOverridesMap = null;
 
-	public CompactingUpgradeConfig(ModConfigSpec.Builder builder, String name, String path, int defaultFilterSlots, int defaultSlotsInRow) {
+	public CompactingUpgradeConfig(PortConfigSpec.Builder builder, String name, String path, int defaultFilterSlots, int defaultSlotsInRow) {
 		super(builder, name, path, defaultFilterSlots, defaultSlotsInRow);
 		additionalCompactingShapes = builder
 				.comment("List of additional crafting shapes compacting and compression upgrades will try when checking if items can be compacted. "

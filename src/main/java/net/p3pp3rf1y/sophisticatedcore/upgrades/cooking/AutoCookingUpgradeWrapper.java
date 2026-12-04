@@ -6,9 +6,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.init.ModFluids;
@@ -57,12 +57,12 @@ public class AutoCookingUpgradeWrapper<W extends AutoCookingUpgradeWrapper<W, U,
 				ModCoreDataComponents.INPUT_FILTER_ATTRIBUTES);
 		inputFilterLogic.setAllowByDefault(true);
 		fuelFilterLogic = new FilterLogic(upgrade, upgradeSaveHandler, autoCookingUpgradeConfig.fuelFilterSlots.get(),
-				s -> s.getBurnTime(recipeType, WorldHelper.getFuelValues()) > 0, ModCoreDataComponents.FUEL_FILTER_ATTRIBUTES);
+				s -> WorldHelper.getFuelValues().burnDuration(s) > 0, ModCoreDataComponents.FUEL_FILTER_ATTRIBUTES);
 		fuelFilterLogic.setAllowByDefault(true);
 		fuelFilterLogic.setEmptyAllowListMatchesEverything();
 
 		isValidInput = s -> validInput.test(s) && inputFilterLogic.matchesFilter(s);
-		isValidFuel = s -> s.getBurnTime(recipeType, WorldHelper.getFuelValues()) > 0 && fuelFilterLogic.matchesFilter(s);
+		isValidFuel = s -> WorldHelper.getFuelValues().burnDuration(s) > 0 && fuelFilterLogic.matchesFilter(s);
 		cookingLogic = new CookingLogic<>(upgrade, upgradeSaveHandler, isValidFuel, isValidInput, autoCookingUpgradeConfig, recipeType, burnTimeModifier);
 	}
 
@@ -93,7 +93,7 @@ public class AutoCookingUpgradeWrapper<W extends AutoCookingUpgradeWrapper<W, U,
 
 		ItemStack output = cookingLogic.getCookOutput();
 		ITrackedContentsItemResourceHandler inventory = storageWrapper.getInventoryForUpgradeProcessing();
-		ItemResource resource = ItemResource.of(output);
+		ItemVariant resource = ItemVariant.of(output);
 		int inserted = output.isEmpty() ? 0 : InventoryHelper.insert(inventory, resource, output.getCount());
 		if (inserted > 0) {
 			InventoryHelper.extract(cookingLogic.getCookingInventory(), resource, inserted);
@@ -103,8 +103,8 @@ public class AutoCookingUpgradeWrapper<W extends AutoCookingUpgradeWrapper<W, U,
 		}
 
 		ItemStack fuel = cookingLogic.getFuel();
-		if (!fuel.isEmpty() && fuel.getBurnTime(recipeType, WorldHelper.getFuelValues()) <= 0) {
-			resource = ItemResource.of(fuel);
+		if (!fuel.isEmpty() && WorldHelper.getFuelValues().burnDuration(fuel) <= 0) {
+			resource = ItemVariant.of(fuel);
 			inserted = InventoryHelper.insert(inventory, resource, fuel.getCount());
 			if (inserted > 0) {
 				InventoryHelper.extract(cookingLogic.getCookingInventory(), CookingLogic.FUEL_SLOT, resource, inserted);
@@ -116,9 +116,9 @@ public class AutoCookingUpgradeWrapper<W extends AutoCookingUpgradeWrapper<W, U,
 		storageWrapper.getFluidHandler().ifPresent(fluidHandler -> {
 			float storedExperience = cookingLogic.getStoredExperience();
 			for (int i = 0; i < fluidHandler.size(); i++) {
-				FluidResource xpFluid = FluidResource.of(ModFluids.XP_STILL.get());
-				try (Transaction tx = Transaction.openRoot()) {
-					int filled = fluidHandler.insert(xpFluid, XpHelper.experienceToLiquid(storedExperience), tx);
+				FluidVariant xpFluid = FluidVariant.of(ModFluids.XP_STILL.get());
+				try (Transaction tx = Transaction.openOuter()) {
+					int filled = (int) fluidHandler.insert(xpFluid, XpHelper.experienceToLiquid(storedExperience), tx);
 					if (filled > 0) {
 						tx.commit();
 						cookingLogic.drainStoredExperience(XpHelper.liquidToExperience(filled));

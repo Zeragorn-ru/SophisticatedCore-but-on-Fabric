@@ -4,7 +4,7 @@ import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStackKey;
 import net.p3pp3rf1y.sophisticatedcore.settings.ISettingsCategory;
@@ -57,7 +57,7 @@ public class MemorySettingsCategory implements ISettingsCategory<MemorySettingsC
 		return true;
 	}
 
-	public boolean matchesFilter(int slotNumber, ItemResource resource) {
+	public boolean matchesFilter(int slotNumber, ItemVariant resource) {
 		if (data.slotFilterItems().containsKey(slotNumber)) {
 			return resource.getItem() == data.slotFilterItems().get(slotNumber);
 		}
@@ -336,7 +336,7 @@ public class MemorySettingsCategory implements ISettingsCategory<MemorySettingsC
 		return filterItemSlots.containsKey(item) || !filterStackSlots.isEmpty() && filterStackSlots.containsKey(componentHash);
 	}
 
-	public boolean matchesFilter(ItemResource resource) {
+	public boolean matchesFilter(ItemVariant resource) {
 		return matchesFilter(resource.getItem(), ItemResourceHelper.hashItemAndComponents(resource));
 	}
 

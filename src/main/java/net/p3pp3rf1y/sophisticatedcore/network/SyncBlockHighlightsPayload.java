@@ -6,7 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.client.render.BlockHighlightRenderer;
 import net.p3pp3rf1y.sophisticatedcore.util.StreamCodecHelper;
@@ -30,7 +30,7 @@ public record SyncBlockHighlightsPayload(Map<Integer, List<List<BlockPos>>> high
 		return TYPE;
 	}
 
-	public static void handlePayload(SyncBlockHighlightsPayload payload, IPayloadContext context) {
+	public static void handlePayload(SyncBlockHighlightsPayload payload, ClientPlayNetworking.Context context) {
 		BlockHighlightRenderer.addHighlightedPositions(payload.highlightPositions(), payload.durationTicks());
 	}
 }

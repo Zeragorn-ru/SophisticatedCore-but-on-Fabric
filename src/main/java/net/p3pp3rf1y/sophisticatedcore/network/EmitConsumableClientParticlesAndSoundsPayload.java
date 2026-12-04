@@ -7,7 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.Consumable;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 
 public record EmitConsumableClientParticlesAndSoundsPayload(ItemStack stack) implements CustomPacketPayload {
@@ -21,7 +21,7 @@ public record EmitConsumableClientParticlesAndSoundsPayload(ItemStack stack) imp
 		return TYPE;
 	}
 
-	public static void handlePayload(EmitConsumableClientParticlesAndSoundsPayload payload, IPayloadContext context) {
+	public static void handlePayload(EmitConsumableClientParticlesAndSoundsPayload payload, ClientPlayNetworking.Context context) {
 		Player player = context.player();
 
 		ItemStack stack = payload.stack();

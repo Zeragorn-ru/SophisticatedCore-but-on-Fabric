@@ -23,13 +23,13 @@ public class FilterUpgradeWrapper extends UpgradeWrapperBase<FilterUpgradeWrappe
 	}
 
 	public void setDirection(Direction direction) {
-		upgrade.set(ModCoreDataComponents.DIRECTION, direction);
+		upgrade.set(ModCoreDataComponents.DIRECTION.get(), direction);
 		save();
 		storageWrapper.refreshInventoryForInputOutput();
 	}
 
 	public Direction getDirection() {
-		return upgrade.getOrDefault(ModCoreDataComponents.DIRECTION, Direction.BOTH);
+		return upgrade.getOrDefault(ModCoreDataComponents.DIRECTION.get(), Direction.BOTH);
 	}
 
 	@Override

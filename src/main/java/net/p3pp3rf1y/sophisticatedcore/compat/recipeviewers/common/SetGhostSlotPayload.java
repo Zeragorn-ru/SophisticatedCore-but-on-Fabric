@@ -1,11 +1,11 @@
 package net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common;
 
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
 
@@ -19,7 +19,7 @@ public record SetGhostSlotPayload(ItemStack stack, int slotNumber) implements Cu
 		return TYPE;
 	}
 
-	public static void handlePayload(SetGhostSlotPayload payload, IPayloadContext context) {
+	public static void handlePayload(SetGhostSlotPayload payload, ServerPlayNetworking.Context context) {
 		if (!(context.player().containerMenu instanceof StorageContainerMenuBase<?> storageContainerMenu)) {
 			return;
 		}

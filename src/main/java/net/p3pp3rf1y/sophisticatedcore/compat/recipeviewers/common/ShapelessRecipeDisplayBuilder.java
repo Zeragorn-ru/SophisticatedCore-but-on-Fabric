@@ -22,16 +22,8 @@ public abstract class ShapelessRecipeDisplayBuilder<R> implements IRecipeDisplay
 	public abstract ShapelessRecipeDisplayBuilder<R> requires(HolderSet<Item> items);
 
 	public ShapelessRecipeDisplayBuilder<R> requires(Ingredient ingredient) {
-		if (ingredient.getCustomIngredient() != null) {
-			List<ItemStack> displayStacks = ingredient.display().resolveForStacks(RecipeHelper.getContextMap());
-			if (!displayStacks.isEmpty()) {
-				requiresItemStacks(displayStacks);
-				return this;
-			}
-			requires(HolderSet.direct(ingredient.getCustomIngredient().items().toList()));
-		} else {
-			requires(ingredient.getValues());
-		}
+		// TODO(port): custom ingredient displays (NeoForge CustomDisplayIngredient) are not kept, item list is used instead
+		requires(HolderSet.direct(ingredient.items().toList()));
 
 		return this;
 	}

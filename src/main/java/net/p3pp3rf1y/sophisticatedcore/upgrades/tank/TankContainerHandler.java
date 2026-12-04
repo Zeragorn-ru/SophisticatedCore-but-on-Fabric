@@ -1,5 +1,17 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.tank;
 
+import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -7,21 +19,13 @@ import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.access.ItemAccess;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.init.ModFluids;
-import net.p3pp3rf1y.sophisticatedcore.util.MutableStackItemAccess;
 import net.p3pp3rf1y.sophisticatedcore.util.XpHelper;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -32,30 +36,35 @@ public abstract class TankContainerHandler {
 	public static final int OUTPUT_SLOT = 1;
 	public static final int INPUT_RESULT_SLOT = 2;
 	public static final int OUTPUT_RESULT_SLOT = 3;
-	private final ResourceHandler<ItemResource> inventory;
+	/**
+	 * Fabric stores fluids in droplets (81000 per bucket) while the upgrade configuration and the old NeoForge
+	 * amounts are expressed in millibuckets (1000 per bucket). Multiply millibucket values by this to get droplets.
+	 */
+	public static final long MILLIBUCKET = FluidConstants.BUCKET / 1000;
+	private final TankUpgradeWrapper.TankComponentItemHandler inventory;
 
-	private static final Map<ItemStack, Function<ItemAccess, ResourceHandler<FluidResource>>> CUSTOM_FLUIDHANDLER_FACTORIES = Map.of(
+	private static final Map<ItemStack, Function<ContainerItemContext, Storage<FluidVariant>>> CUSTOM_FLUIDHANDLER_FACTORIES = Map.of(
 			new ItemStack(Items.EXPERIENCE_BOTTLE),
-			itemAccess -> new SwapEmptyFluidContainerHandler.Full(
-					itemAccess, Items.GLASS_BOTTLE, new ItemStack(Items.EXPERIENCE_BOTTLE), XpHelper.experienceToLiquid(8), ModFluids.XP_STILL.get()),
+			ctx -> new SwapEmptyFluidContainerHandler.Full(
+					ctx, Items.GLASS_BOTTLE, new ItemStack(Items.EXPERIENCE_BOTTLE), XpHelper.experienceToLiquid(8) * MILLIBUCKET, ModFluids.XP_STILL.get()),
 			PotionContents.createItemStack(Items.POTION, Potions.WATER),
-			itemAccess -> new SwapEmptyFluidContainerHandler.Full(
-					itemAccess, Items.GLASS_BOTTLE, PotionContents.createItemStack(Items.POTION, Potions.WATER), 250, Fluids.WATER),
+			ctx -> new SwapEmptyFluidContainerHandler.Full(
+					ctx, Items.GLASS_BOTTLE, PotionContents.createItemStack(Items.POTION, Potions.WATER), 250 * MILLIBUCKET, Fluids.WATER),
 			new ItemStack(Items.GLASS_BOTTLE),
-			itemAccess -> new SwapEmptyFluidContainerHandler.Empty(itemAccess, Items.GLASS_BOTTLE,
-					new SwapEmptyFluidContainerHandler.FullContainerDefinition(new ItemStack(Items.EXPERIENCE_BOTTLE), XpHelper.experienceToLiquid(8),
+			ctx -> new SwapEmptyFluidContainerHandler.Empty(ctx, Items.GLASS_BOTTLE,
+					new SwapEmptyFluidContainerHandler.FullContainerDefinition(new ItemStack(Items.EXPERIENCE_BOTTLE), XpHelper.experienceToLiquid(8) * MILLIBUCKET,
 							ModFluids.XP_STILL.get()),
-					new SwapEmptyFluidContainerHandler.FullContainerDefinition(PotionContents.createItemStack(Items.POTION, Potions.WATER), 250,
+					new SwapEmptyFluidContainerHandler.FullContainerDefinition(PotionContents.createItemStack(Items.POTION, Potions.WATER), 250 * MILLIBUCKET,
 							Fluids.WATER)));
 
-	protected TankContainerHandler(ResourceHandler<ItemResource> inventory) {
+	protected TankContainerHandler(TankUpgradeWrapper.TankComponentItemHandler inventory) {
 		this.inventory = inventory;
 	}
 
-	public abstract FluidStack getContents();
-	public abstract int getTankCapacity();
-	public abstract int insert(FluidResource resource, int amount, TransactionContext tx, boolean ignoreInOutLimit);
-	public abstract int extract(FluidResource resource, int amount, TransactionContext tx, boolean ignoreInOutLimit);
+	public abstract ResourceAmount<FluidVariant> getContents();
+	public abstract long getTankCapacity();
+	public abstract long insert(FluidVariant resource, long amount, TransactionContext tx, boolean ignoreInOutLimit);
+	public abstract long extract(FluidVariant resource, long amount, TransactionContext tx, boolean ignoreInOutLimit);
 	protected abstract ItemStack getStackInSlot(int slot);
 	protected abstract void setStackInSlot(int slot, ItemStack stack);
 
@@ -63,48 +72,62 @@ public abstract class TankContainerHandler {
 		setStackInSlot(slot, stack);
 	}
 
-	private boolean isValidFluidHandler(ResourceHandler<FluidResource> fluidHandler, boolean isOutput) {
-		FluidStack contents = getContents();
-		boolean tankEmpty = contents.isEmpty();
-		for (int tank = 0; tank < fluidHandler.size(); tank++) {
-			FluidResource fluidInTank = fluidHandler.getResource(tank);
-			if (isOutput && fluidHandler.getAmountAsInt(tank) < fluidHandler.getCapacityAsInt(tank, fluidInTank)
-					&& (fluidInTank.isEmpty() || tankEmpty || fluidInTank.matches(contents))) {
+	private static boolean isEmpty(ResourceAmount<FluidVariant> amount) {
+		return amount.resource().isBlank();
+	}
+
+	/**
+	 * Views of all the fluid tanks a handler exposes, in order.
+	 */
+	private static List<StorageView<FluidVariant>> tanksOf(Storage<FluidVariant> fluidHandler) {
+		List<StorageView<FluidVariant>> tanks = new ArrayList<>();
+		for (StorageView<FluidVariant> view : fluidHandler) {
+			tanks.add(view);
+		}
+		return tanks;
+	}
+
+	private boolean isValidFluidHandler(Storage<FluidVariant> fluidHandler, boolean isOutput) {
+		ResourceAmount<FluidVariant> contents = getContents();
+		boolean tankEmpty = isEmpty(contents);
+		for (StorageView<FluidVariant> tank : tanksOf(fluidHandler)) {
+			FluidVariant fluidInTank = tank.getResource();
+			if (isOutput && tank.getAmount() < tank.getCapacity() && (tank.isResourceBlank() || tankEmpty || fluidInTank.equals(contents.resource()))) {
 				return true;
 			}
-			if (!isOutput && !fluidInTank.isEmpty() && (tankEmpty || fluidInTank.matches(contents))) {
+			if (!isOutput && !tank.isResourceBlank() && (tankEmpty || fluidInTank.equals(contents.resource()))) {
 				return true;
 			}
 		}
 		return false;
 	}
 
-	private boolean hasNoMatchingFluid(ResourceHandler<FluidResource> fluidHandler) {
-		FluidStack contents = getContents();
-		if (contents.isEmpty()) {
-			for (int tank = 0; tank < fluidHandler.size(); tank++) {
-				if (!fluidHandler.getResource(tank).isEmpty()) {
+	private boolean hasNoMatchingFluid(Storage<FluidVariant> fluidHandler) {
+		ResourceAmount<FluidVariant> contents = getContents();
+		if (isEmpty(contents)) {
+			for (StorageView<FluidVariant> tank : tanksOf(fluidHandler)) {
+				if (!tank.isResourceBlank()) {
 					return false;
 				}
 			}
 			return true;
 		}
-		for (int tank = 0; tank < fluidHandler.size(); tank++) {
-			if (fluidHandler.getResource(tank).matches(contents)) {
+		for (StorageView<FluidVariant> tank : tanksOf(fluidHandler)) {
+			if (tank.getResource().equals(contents.resource())) {
 				return false;
 			}
 		}
 		return true;
 	}
 
-	private boolean matchingTankIsFull(ResourceHandler<FluidResource> fluidHandler) {
-		FluidStack contents = getContents();
-		boolean tankEmpty = contents.isEmpty();
-		for (int tank = 0; tank < fluidHandler.size(); tank++) {
-			FluidResource fluidInTank = fluidHandler.getResource(tank);
-			int capacity = fluidHandler.getCapacityAsInt(tank, fluidInTank);
-			int amount = fluidHandler.getAmountAsInt(tank);
-			if (tankEmpty && amount < capacity || fluidInTank.matches(contents) && amount < capacity) {
+	private boolean matchingTankIsFull(Storage<FluidVariant> fluidHandler) {
+		ResourceAmount<FluidVariant> contents = getContents();
+		boolean tankEmpty = isEmpty(contents);
+		for (StorageView<FluidVariant> tank : tanksOf(fluidHandler)) {
+			FluidVariant fluidInTank = tank.getResource();
+			long capacity = tank.getCapacity();
+			long amount = tank.getAmount();
+			if (tankEmpty && amount < capacity || fluidInTank.equals(contents.resource()) && amount < capacity) {
 				return false;
 			}
 		}
@@ -121,12 +144,13 @@ public abstract class TankContainerHandler {
 		if (stackToDrain.isEmpty()) {
 			return false;
 		}
-		try (Transaction tx = Transaction.openRoot()) {
-			MutableStackItemAccess itemAccess = new MutableStackItemAccess(stackToDrain.copyWithCount(1));
-			return getFluidHandler(stackToDrain, itemAccess).map(fluidHandler -> {
+		try (Transaction tx = Transaction.openOuter()) {
+			StackSlot itemAccess = new StackSlot(stackToDrain.copyWithCount(1));
+			ContainerItemContext ctx = ContainerItemContext.ofSingleSlot(itemAccess);
+			return getFluidHandler(stackToDrain, ctx).map(fluidHandler -> {
 				if (drainHandler(fluidHandler, tx) > 0) {
 					if (hasNoMatchingFluid(fluidHandler)) {
-						if (itemAccess.getResource().isEmpty()
+						if (itemAccess.isResourceBlank()
 								|| inventory.insert(INPUT_RESULT_SLOT, itemAccess.getResource(), itemAccess.getAmount(), tx) == itemAccess.getAmount()) {
 							setStackInSlot(INPUT_SLOT, stackToDrain.getCount() == 1 ? ItemStack.EMPTY : stackToDrain.copyWithCount(stackToDrain.getCount() - 1),
 									tx);
@@ -145,21 +169,22 @@ public abstract class TankContainerHandler {
 		}
 	}
 
-	private Optional<ResourceHandler<FluidResource>> getFluidHandler(ItemStack stack, ItemAccess itemAccess) {
-		ResourceHandler<FluidResource> result = stack.getCapability(Capabilities.Fluid.ITEM, itemAccess);
-		return result != null ? Optional.of(result) : getCustomFluidHandler(stack, itemAccess);
+	private Optional<Storage<FluidVariant>> getFluidHandler(ItemStack stack, ContainerItemContext ctx) {
+		Storage<FluidVariant> result = ctx.find(FluidStorage.ITEM);
+		return result != null ? Optional.of(result) : getCustomFluidHandler(stack, ctx);
 	}
 
 	private boolean fillStack(ItemStack stackToFill) {
 		if (stackToFill.isEmpty()) {
 			return false;
 		}
-		try (Transaction tx = Transaction.openRoot()) {
-			MutableStackItemAccess itemAccess = new MutableStackItemAccess(stackToFill.copyWithCount(1));
-			return getFluidHandler(stackToFill, itemAccess).map(fluidHandler -> {
+		try (Transaction tx = Transaction.openOuter()) {
+			StackSlot itemAccess = new StackSlot(stackToFill.copyWithCount(1));
+			ContainerItemContext ctx = ContainerItemContext.ofSingleSlot(itemAccess);
+			return getFluidHandler(stackToFill, ctx).map(fluidHandler -> {
 				if (fillHandler(fluidHandler, tx) > 0) {
 					if (matchingTankIsFull(fluidHandler)) {
-						if (itemAccess.getResource().isEmpty()
+						if (itemAccess.isResourceBlank()
 								|| inventory.insert(OUTPUT_RESULT_SLOT, itemAccess.getResource(), itemAccess.getAmount(), tx) == itemAccess.getAmount()) {
 							setStackInSlot(OUTPUT_SLOT, stackToFill.getCount() == 1 ? ItemStack.EMPTY : stackToFill.copyWithCount(stackToFill.getCount() - 1),
 									tx);
@@ -179,9 +204,10 @@ public abstract class TankContainerHandler {
 	}
 
 	public void interactWithCursorStack(ItemStack cursorStack, Consumer<ItemStack> updateContainerStack) {
-		MutableStackItemAccess itemAccess = new MutableStackItemAccess(cursorStack);
-		getFluidHandler(cursorStack, itemAccess).ifPresent(fluidHandler -> {
-			try (Transaction tx = Transaction.openRoot()) {
+		StackSlot itemAccess = new StackSlot(cursorStack);
+		ContainerItemContext ctx = ContainerItemContext.ofSingleSlot(itemAccess);
+		getFluidHandler(cursorStack, ctx).ifPresent(fluidHandler -> {
+			try (Transaction tx = Transaction.openOuter()) {
 				if (fillHandler(fluidHandler, tx) > 0 || drainHandler(fluidHandler, tx) > 0) {
 					updateContainerStack.accept(itemAccess.getStack());
 					tx.commit();
@@ -190,16 +216,16 @@ public abstract class TankContainerHandler {
 		});
 	}
 
-	private static Optional<ResourceHandler<FluidResource>> getCustomFluidHandler(ItemStack stack, ItemAccess itemAccess) {
+	private static Optional<Storage<FluidVariant>> getCustomFluidHandler(ItemStack stack, ContainerItemContext ctx) {
 		return CUSTOM_FLUIDHANDLER_FACTORIES.entrySet().stream().filter(e -> ItemStack.isSameItemSameComponents(stack, e.getKey()))
-				.map(e -> e.getValue().apply(itemAccess)).findFirst();
+				.map(e -> e.getValue().apply(ctx)).findFirst();
 	}
 
-	public int fillHandler(ResourceHandler<FluidResource> fluidHandler, TransactionContext tx) {
-		FluidStack contents = getContents();
-		if (!contents.isEmpty() && isValidFluidHandler(fluidHandler, true)) {
-			FluidResource resource = FluidResource.of(contents);
-			int filled = fluidHandler.insert(resource, Math.min(FluidType.BUCKET_VOLUME, contents.getAmount()), tx);
+	public long fillHandler(Storage<FluidVariant> fluidHandler, TransactionContext tx) {
+		ResourceAmount<FluidVariant> contents = getContents();
+		if (!isEmpty(contents) && isValidFluidHandler(fluidHandler, true)) {
+			FluidVariant resource = contents.resource();
+			long filled = fluidHandler.insert(resource, Math.min(FluidConstants.BUCKET, contents.amount()), tx);
 			if (filled <= 0) {
 				return 0;
 			}
@@ -208,13 +234,13 @@ public abstract class TankContainerHandler {
 		return 0;
 	}
 
-	public int drainHandler(ResourceHandler<FluidResource> fluidHandler, TransactionContext tx) {
-		FluidStack contents = getContents();
+	public long drainHandler(Storage<FluidVariant> fluidHandler, TransactionContext tx) {
+		ResourceAmount<FluidVariant> contents = getContents();
 		if (isValidFluidHandler(fluidHandler, false)) {
-			FluidResource resource = contents.isEmpty() ? fluidHandler.getResource(0) : FluidResource.of(contents);
-			int extracted = contents.isEmpty()
-					? fluidHandler.extract(resource, FluidType.BUCKET_VOLUME, tx)
-					: fluidHandler.extract(resource, Math.min(FluidType.BUCKET_VOLUME, getTankCapacity() - contents.getAmount()), tx);
+			FluidVariant resource = isEmpty(contents) ? tanksOf(fluidHandler).get(0).getResource() : contents.resource();
+			long extracted = isEmpty(contents)
+					? fluidHandler.extract(resource, FluidConstants.BUCKET, tx)
+					: fluidHandler.extract(resource, Math.min(FluidConstants.BUCKET, getTankCapacity() - contents.amount()), tx);
 			return extracted <= 0 ? 0 : insert(resource, extracted, tx, true);
 		}
 		return 0;
@@ -223,31 +249,56 @@ public abstract class TankContainerHandler {
 	public boolean isItemValid(int slot, ItemStack stack) {
 		if (slot == INPUT_SLOT || slot == OUTPUT_SLOT) {
 			return stack.isEmpty()
-					|| getFluidHandler(stack, ItemAccess.forStack(stack)).map(handler -> isValidFluidHandler(handler, slot == OUTPUT_SLOT)).orElse(false);
+					|| getFluidHandler(stack, ContainerItemContext.withConstant(stack)).map(handler -> isValidFluidHandler(handler, slot == OUTPUT_SLOT)).orElse(false);
 		}
 		return slot == INPUT_RESULT_SLOT || slot == OUTPUT_RESULT_SLOT;
 	}
 
-	private static abstract class SwapEmptyFluidContainerHandler implements ResourceHandler<FluidResource> {
+	/**
+	 * Single stack used as the item side of a container context. Replaces the NeoForge MutableStackItemAccess.
+	 */
+	private static final class StackSlot extends SingleVariantStorage<ItemVariant> {
+		StackSlot(ItemStack stack) {
+			variant = ItemVariant.of(stack);
+			amount = stack.isEmpty() ? 0 : stack.getCount();
+		}
+
+		@Override
+		protected ItemVariant getBlankVariant() {
+			return ItemVariant.blank();
+		}
+
+		@Override
+		protected long getCapacity(ItemVariant itemVariant) {
+			return itemVariant.toStack().getMaxStackSize();
+		}
+
+		ItemStack getStack() {
+			return variant.isBlank() || amount <= 0 ? ItemStack.EMPTY : variant.toStack((int) amount);
+		}
+	}
+
+	private static abstract class SwapEmptyFluidContainerHandler implements SingleSlotStorage<FluidVariant> {
 		private final Item empty;
-		private final Map<FluidStack, FullContainerDefinition> fullContainers = new HashMap<>();
-		private FluidStack contents;
-		private final ItemAccess itemAccess;
+		private final Map<FluidVariant, FullContainerDefinition> fullContainers = new HashMap<>();
+		private ResourceAmount<FluidVariant> contents;
+		private final ContainerItemContext itemAccess;
 
 		public static class Empty extends SwapEmptyFluidContainerHandler {
-			public Empty(ItemAccess itemAccess, Item empty, FullContainerDefinition... fullContainers) {
-				super(itemAccess, empty, FluidStack.EMPTY, fullContainers);
+			public Empty(ContainerItemContext itemAccess, Item empty, FullContainerDefinition... fullContainers) {
+				super(itemAccess, empty, new ResourceAmount<>(FluidVariant.blank(), 0), fullContainers);
 			}
 		}
 
 		public static class Full extends SwapEmptyFluidContainerHandler {
-			public Full(ItemAccess itemAccess, Item empty, ItemStack full, int capacity, Fluid validFluid) {
-				super(itemAccess, empty, new FluidStack(validFluid, capacity),
-						new FullContainerDefinition(full, capacity, new FluidStack(validFluid, capacity)));
+			public Full(ContainerItemContext itemAccess, Item empty, ItemStack full, long capacity, Fluid validFluid) {
+				super(itemAccess, empty, new ResourceAmount<>(FluidVariant.of(validFluid), capacity),
+						new FullContainerDefinition(full, capacity, FluidVariant.of(validFluid)));
 			}
 		}
 
-		protected SwapEmptyFluidContainerHandler(ItemAccess itemAccess, Item empty, FluidStack contents, FullContainerDefinition... fullContainers) {
+		protected SwapEmptyFluidContainerHandler(ContainerItemContext itemAccess, Item empty, ResourceAmount<FluidVariant> contents,
+				FullContainerDefinition... fullContainers) {
 			this.itemAccess = itemAccess;
 			this.empty = empty;
 			Arrays.stream(fullContainers).forEach(fc -> this.fullContainers.put(fc.validFluid, fc));
@@ -255,78 +306,71 @@ public abstract class TankContainerHandler {
 		}
 
 		@Override
-		public int size() {
-			return 1;
+		public long getAmount() {
+			return contents.amount();
 		}
 
 		@Override
-		public FluidResource getResource(int i) {
-			return FluidResource.of(contents);
+		public FluidVariant getResource() {
+			return contents.resource();
 		}
 
 		@Override
-		public long getAmountAsLong(int i) {
-			return contents.getAmount();
+		public boolean isResourceBlank() {
+			return isEmpty(contents);
 		}
 
 		@Override
-		public long getCapacityAsLong(int i, FluidResource resource) {
+		public long getCapacity() {
 			return getMatchingDefinition().map(FullContainerDefinition::capacity)
-					.orElseGet(() -> fullContainers.values().stream().mapToInt(FullContainerDefinition::capacity).max().orElse(0));
+					.orElseGet(() -> fullContainers.values().stream().mapToLong(FullContainerDefinition::capacity).max().orElse(0));
 		}
 
 		private Optional<FullContainerDefinition> getMatchingDefinition() {
-			return fullContainers.entrySet().stream().filter(e -> FluidStack.isSameFluidSameComponents(e.getKey(), contents)).map(Map.Entry::getValue)
-					.findFirst();
+			return fullContainers.entrySet().stream().filter(e -> e.getKey().equals(contents.resource())).map(Map.Entry::getValue).findFirst();
+		}
+
+		private boolean isValid(FluidVariant resource) {
+			return !isEmpty(contents) ? resource.equals(contents.resource()) : fullContainers.keySet().stream().anyMatch(resource::equals);
 		}
 
 		@Override
-		public boolean isValid(int i, FluidResource resource) {
-			return !contents.isEmpty() ? resource.matches(contents) : fullContainers.keySet().stream().anyMatch(resource::matches);
-		}
-
-		@Override
-		public int insert(int index, FluidResource resource, int amount, TransactionContext tx) {
-			if (!isValid(0, resource) || itemAccess.getResource().getItem() != empty) {
+		public long insert(FluidVariant resource, long amount, TransactionContext tx) {
+			if (!isValid(resource) || itemAccess.getItemVariant().getItem() != empty) {
 				return 0;
 			}
 			return findFirstFullContainer(resource).map(fullContainer -> {
-				int result = 0;
-				int capacity = fullContainer.capacity();
+				long result = 0;
+				long capacity = fullContainer.capacity();
 				if (amount >= capacity) {
 					result = capacity;
-					itemAccess.exchange(ItemResource.of(fullContainer.full()), 1, tx);
-					contents = resource.toStack(capacity);
+					itemAccess.exchange(ItemVariant.of(fullContainer.full()), 1, tx);
+					contents = new ResourceAmount<>(resource, capacity);
 				}
 				return result;
-			}).orElse(0);
+			}).orElse(0L);
 		}
 
-		private Optional<FullContainerDefinition> findFirstFullContainer(FluidResource resource) {
-			return fullContainers.entrySet().stream().filter(e -> resource.matches(e.getKey())).findFirst().map(Map.Entry::getValue);
-		}
-
-		@Override
-		public int extract(FluidResource resource, int amount, TransactionContext transaction) {
-			return ResourceHandler.super.extract(resource, amount, transaction);
+		private Optional<FullContainerDefinition> findFirstFullContainer(FluidVariant resource) {
+			return Optional.ofNullable(fullContainers.get(resource));
 		}
 
 		@Override
-		public int extract(int index, FluidResource resource, int amount, TransactionContext tx) {
+		public long extract(FluidVariant resource, long amount, TransactionContext tx) {
 			return findFirstFullContainer(resource).map(fullContainer -> {
-				int result = 0;
-				if (isValid(0, resource) && amount >= fullContainer.capacity()) {
+				long result = 0;
+				if (isValid(resource) && amount >= fullContainer.capacity()) {
 					result = fullContainer.capacity();
-					itemAccess.exchange(ItemResource.of(new ItemStack(empty)), 1, tx);
-					contents = FluidStack.EMPTY;
+					itemAccess.exchange(ItemVariant.of(new ItemStack(empty)), 1, tx);
+					contents = new ResourceAmount<>(FluidVariant.blank(), 0);
 				}
 				return result;
-			}).orElse(0);
+			}).orElse(0L);
 		}
 
-		private record FullContainerDefinition(ItemStack full, int capacity, FluidStack validFluid) {
-			public FullContainerDefinition(ItemStack full, int capacity, Fluid validFluid) {
-				this(full, capacity, new FluidStack(validFluid, capacity));
+		private record FullContainerDefinition(ItemStack full, long capacity, FluidVariant validFluid) {
+			public FullContainerDefinition(ItemStack full, long capacity, Fluid validFluid) {
+				this(full, capacity, FluidVariant.of(validFluid));
 			}
 		}
 	}

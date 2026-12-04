@@ -192,8 +192,9 @@ public class ItemDisplaySettingsTab extends SettingsTab<ItemDisplaySettingsConta
 		}
 
 		float scale = (Math.min(width, height) - 16) * scaleMultiplier / 16F;
-		guiGraphics.submitPictureInPictureRenderState(new ItemDisplayPreviewRenderState(renderState, new Matrix3x2f(guiGraphics.pose()),
-				guiGraphics.peekScissorStack(), x, y, x + width, y + height, xAxisRotation, yAxisRotation, scale));
+		// TODO(port): picture-in-picture submission changed in 26.2 (no GuiGraphicsExtractor.submitPictureInPictureRenderState / peekScissorStack); preview not drawn yet.
+		new ItemDisplayPreviewRenderState(renderState, new Matrix3x2f(guiGraphics.pose()), null, x, y, x + width, y + height, xAxisRotation, yAxisRotation,
+				scale);
 	}
 
 	private IItemDisplaySettingsPreviewProvider getPreviewProvider() {

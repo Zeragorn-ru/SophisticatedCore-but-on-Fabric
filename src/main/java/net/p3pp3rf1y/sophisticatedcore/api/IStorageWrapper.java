@@ -4,7 +4,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SortBy;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ITrackedContentsItemResourceHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
@@ -185,7 +184,13 @@ public interface IStorageWrapper extends ITintable {
 		return Optional.empty();
 	}
 
-	default Optional<EnergyHandler> getEnergyHandler() {
+	// TODO(port): energy. NeoForge's EnergyHandler transfer type has no Fabric counterpart in this port (team.reborn.energy is not available).
+	// EnergyStub only keeps the energy tooltip compiling; no wrapper provides energy yet.
+	interface EnergyStub {
+		int getAmountAsInt();
+	}
+
+	default Optional<EnergyStub> getEnergyHandler() {
 		return Optional.empty();
 	}
 

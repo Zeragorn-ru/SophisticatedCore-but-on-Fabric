@@ -1,10 +1,9 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.pump;
 
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 
 import java.util.Collections;
@@ -12,7 +11,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 public class FluidFilterLogic {
-	private final List<FluidStack> fluidFilters;
+	private final List<ResourceAmount<FluidVariant>> fluidFilters;
 	private final ItemStack upgrade;
 	private final Consumer<ItemStack> saveHandler;
 	private final boolean noFilterMatchesEverything;
@@ -23,7 +22,7 @@ public class FluidFilterLogic {
 	}
 
 	public FluidFilterLogic(int filterSlots, ItemStack upgrade, Consumer<ItemStack> saveHandler, boolean noFilterMatchesEverything) {
-		fluidFilters = NonNullList.withSize(filterSlots, FluidStack.EMPTY);
+		fluidFilters = NonNullList.withSize(filterSlots, new ResourceAmount<>(FluidVariant.blank(), 0));
 		this.upgrade = upgrade;
 		this.saveHandler = saveHandler;
 		this.noFilterMatchesEverything = noFilterMatchesEverything;
@@ -32,60 +31,51 @@ public class FluidFilterLogic {
 	}
 
 	private void deserializeFluidFilters() {
-		List<SimpleFluidContent> deserializedFilters = upgrade.getOrDefault(ModCoreDataComponents.FLUID_FILTERS, Collections.emptyList());
+		List<ResourceAmount<FluidVariant>> deserializedFilters = upgrade.getOrDefault(ModCoreDataComponents.FLUID_FILTERS.get(), Collections.emptyList());
 		for (int i = 0; i < deserializedFilters.size() && i < fluidFilters.size(); i++) {
-			fluidFilters.set(i, deserializedFilters.get(i).copy());
+			fluidFilters.set(i, deserializedFilters.get(i));
 		}
 	}
 
 	private void updateNoFilter() {
 		noFilter = true;
-		for (FluidStack fluidFilter : fluidFilters) {
-			if (!fluidFilter.isEmpty()) {
+		for (ResourceAmount<FluidVariant> fluidFilter : fluidFilters) {
+			if (!fluidFilter.resource().isBlank()) {
 				noFilter = false;
 				return;
 			}
 		}
 	}
 
-	public boolean fluidMatches(FluidResource resource) {
+	public boolean fluidMatches(FluidVariant resource) {
 		return noFilter ? noFilterMatchesEverything : matchesFluidFilter(resource);
 	}
 
-	private boolean matchesFluidFilter(FluidResource resource) {
-		for (FluidStack fluidFilter : fluidFilters) {
-			if (resource.matches(fluidFilter)) {
+	private boolean matchesFluidFilter(FluidVariant resource) {
+		for (ResourceAmount<FluidVariant> fluidFilter : fluidFilters) {
+			if (resource.equals(fluidFilter.resource())) {
 				return true;
 			}
 		}
 		return false;
 	}
 
-	public boolean fluidMatches(FluidStack fluid) {
-		return noFilter ? noFilterMatchesEverything : matchesFluidFilter(fluid);
-	}
-
-	private boolean matchesFluidFilter(FluidStack fluid) {
-		for (FluidStack fluidFilter : fluidFilters) {
-			if (FluidStack.isSameFluidSameComponents(fluidFilter, fluid)) {
-				return true;
-			}
-		}
-		return false;
+	public boolean fluidMatches(ResourceAmount<FluidVariant> fluid) {
+		return fluidMatches(fluid.resource());
 	}
 
 	private void save() {
 		saveHandler.accept(upgrade);
 	}
 
-	public void setFluid(int index, FluidStack fluid) {
-		fluidFilters.set(index, fluid.copy());
+	public void setFluid(int index, ResourceAmount<FluidVariant> fluid) {
+		fluidFilters.set(index, fluid);
 		serializeFluidFilters();
 		updateNoFilter();
 		save();
 	}
 
-	public FluidStack getFluid(int index) {
+	public ResourceAmount<FluidVariant> getFluid(int index) {
 		return fluidFilters.get(index);
 	}
 
@@ -94,6 +84,6 @@ public class FluidFilterLogic {
 	}
 
 	private void serializeFluidFilters() {
-		upgrade.set(ModCoreDataComponents.FLUID_FILTERS, fluidFilters.stream().map(SimpleFluidContent::copyOf).toList());
+		upgrade.set(ModCoreDataComponents.FLUID_FILTERS.get(), List.copyOf(fluidFilters));
 	}
 }

@@ -6,7 +6,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.IAdditionalSlotInfoMenu;
 import net.p3pp3rf1y.sophisticatedcore.util.StreamCodecHelper;
@@ -27,7 +27,7 @@ public record SyncEmptySlotIconsPayload(Map<Identifier, Set<Integer>> emptySlotI
 		return TYPE;
 	}
 
-	public static void handlePayload(SyncEmptySlotIconsPayload payload, IPayloadContext context) {
+	public static void handlePayload(SyncEmptySlotIconsPayload payload, ClientPlayNetworking.Context context) {
 		Player player = context.player();
 		if (!(player.containerMenu instanceof IAdditionalSlotInfoMenu menu)) {
 			return;

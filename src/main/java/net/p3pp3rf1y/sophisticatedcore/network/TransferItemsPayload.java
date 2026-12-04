@@ -1,17 +1,17 @@
 package net.p3pp3rf1y.sophisticatedcore.network;
 
 import io.netty.buffer.ByteBuf;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.PlayerInventoryWrapper;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
@@ -20,6 +20,8 @@ import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStackKey;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.util.InventoryHelper;
 
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Set;
 
 public record TransferItemsPayload(boolean transferToInventory, boolean filterByContents) implements CustomPacketPayload {
@@ -27,7 +29,7 @@ public record TransferItemsPayload(boolean transferToInventory, boolean filterBy
 	public static final StreamCodec<ByteBuf, TransferItemsPayload> STREAM_CODEC = StreamCodec.composite(ByteBufCodecs.BOOL,
 			TransferItemsPayload::transferToInventory, ByteBufCodecs.BOOL, TransferItemsPayload::filterByContents, TransferItemsPayload::new);
 
-	public static void handlePayload(TransferItemsPayload payload, IPayloadContext context) {
+	public static void handlePayload(TransferItemsPayload payload, ServerPlayNetworking.Context context) {
 		Player player = context.player();
 
 		if (!(player.containerMenu instanceof StorageContainerMenuBase<?> storageMenu)) {
@@ -41,15 +43,15 @@ public record TransferItemsPayload(boolean transferToInventory, boolean filterBy
 				mergeToPlayersInventory(storageWrapper, player);
 			}
 		} else {
-			try (Transaction tx = Transaction.openRoot()) {
+			try (Transaction tx = Transaction.openOuter()) {
 				FilteredStorageItemHandler filteredStorage = new FilteredStorageItemHandler(storageWrapper, payload.filterByContents);
 				InventoryHelper.iteratePlayerInventory(player, (slot, stack) -> {
 					if (slot < 9 || stack.isEmpty()) {
 						return;
 					}
-					int moved = filteredStorage.insert(ItemResource.of(stack), stack.getCount(), tx);
+					long moved = filteredStorage.insert(ItemVariant.of(stack), stack.getCount(), tx);
 					if (moved > 0) {
-						player.getInventory().setItem(slot, stack.getCount() == moved ? ItemStack.EMPTY : stack.copyWithCount(stack.getCount() - moved));
+						player.getInventory().setItem(slot, stack.getCount() == moved ? ItemStack.EMPTY : stack.copyWithCount((int) (stack.getCount() - moved)));
 					}
 				});
 				tx.commit();
@@ -72,7 +74,14 @@ public record TransferItemsPayload(boolean transferToInventory, boolean filterBy
 	}
 
 	private static void mergeToPlayersInventoryFiltered(Player player, IStorageWrapper storageWrapper) {
-		Set<ItemStackKey> uniqueStacks = InventoryHelper.getUniqueStacks(PlayerInventoryWrapper.of(player).getMainSlots());
+		Set<ItemStackKey> uniqueStacks = new HashSet<>();
+		// TODO(port): NeoForge PlayerInventoryWrapper.getMainSlots() was slots 0-35; using the raw inventory loop until a Fabric main-slots view is wired up
+		for (int slot = 0; slot < 36; slot++) {
+			ItemStack stack = player.getInventory().getItem(slot);
+			if (!stack.isEmpty()) {
+				uniqueStacks.add(ItemStackKey.of(stack));
+			}
+		}
 		InventoryHelper.iterate(storageWrapper.getInventoryHandler(), (slot, stack) -> {
 			if (stack.isEmpty() || !storageWrapper.getInventoryHandler().isSlotAccessible(slot) || !uniqueStacks.contains(ItemStackKey.of(stack))) {
 				return;
@@ -90,7 +99,7 @@ public record TransferItemsPayload(boolean transferToInventory, boolean filterBy
 		return TYPE;
 	}
 
-	private static class FilteredStorageItemHandler implements ResourceHandler<ItemResource> {
+	private static class FilteredStorageItemHandler implements Storage<ItemVariant> {
 		protected final boolean matchContents;
 		private final Set<ItemStackKey> uniqueStacks;
 		private final IStorageWrapper storageWrapper;
@@ -105,57 +114,28 @@ public record TransferItemsPayload(boolean transferToInventory, boolean filterBy
 			return itemHandler.getTrackedStacks();
 		}
 
-		protected boolean matchesFilter(ItemResource resource) {
+		protected boolean matchesFilter(ItemVariant resource) {
 			return uniqueStacks.contains(ItemStackKey.of(resource)) || storageWrapper.getSettingsHandler().getTypeCategory(MemorySettingsCategory.class)
 					.matchesFilter(resource.getItem(), resource.getComponents());
 		}
 
 		@Override
-		public int size() {
-			return storageWrapper.getInventoryHandler().size();
-		}
-
-		@Override
-		public ItemResource getResource(int i) {
-			return storageWrapper.getInventoryHandler().getResource(i);
-		}
-
-		@Override
-		public long getAmountAsLong(int i) {
-			return storageWrapper.getInventoryHandler().getAmountAsLong(i);
-		}
-
-		@Override
-		public int insert(ItemResource resource, int amount, TransactionContext transaction) {
+		public long insert(ItemVariant resource, long maxAmount, TransactionContext transaction) {
 			if (!matchContents || matchesFilter(resource)) {
-				return storageWrapper.getInventoryHandler().insert(resource, amount, transaction);
+				return storageWrapper.getInventoryHandler().insert(resource, maxAmount, transaction);
 			} else {
 				return 0;
 			}
 		}
 
 		@Override
-		public int insert(int index, ItemResource resource, int amount, TransactionContext transaction) {
-			if (!matchContents || matchesFilter(resource)) {
-				return storageWrapper.getInventoryHandler().insert(index, resource, amount, transaction);
-			} else {
-				return 0;
-			}
+		public long extract(ItemVariant resource, long maxAmount, TransactionContext transaction) {
+			return storageWrapper.getInventoryHandler().extract(resource, maxAmount, transaction);
 		}
 
 		@Override
-		public int extract(int index, ItemResource resource, int amount, TransactionContext transaction) {
-			return storageWrapper.getInventoryHandler().extract(index, resource, amount, transaction);
-		}
-
-		@Override
-		public long getCapacityAsLong(int i, ItemResource resource) {
-			return storageWrapper.getInventoryHandler().getCapacityAsLong(i, resource);
-		}
-
-		@Override
-		public boolean isValid(int i, ItemResource resource) {
-			return storageWrapper.getInventoryHandler().isValid(i, resource);
+		public Iterator<StorageView<ItemVariant>> iterator() {
+			return storageWrapper.getInventoryHandler().iterator();
 		}
 	}
 }

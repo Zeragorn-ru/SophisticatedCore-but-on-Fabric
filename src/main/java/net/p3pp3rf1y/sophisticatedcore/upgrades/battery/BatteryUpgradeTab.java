@@ -3,6 +3,7 @@ package net.p3pp3rf1y.sophisticatedcore.upgrades.battery;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.inventory.Slot;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.SlotPositionHelper;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.UpgradeSettingsTab;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Dimension;
@@ -36,7 +37,7 @@ public class BatteryUpgradeTab extends UpgradeSettingsTab<BatteryUpgradeContaine
 	}
 
 	private void positionSlot(Slot slot, int screenGuiLeft, int screenGuiTop, int xOffset) {
-		slot.x = x - screenGuiLeft + xOffset;
-		slot.y = y - screenGuiTop + 25;
+		SlotPositionHelper.setX(slot, x - screenGuiLeft + xOffset);
+		SlotPositionHelper.setY(slot, y - screenGuiTop + 25);
 	}
 }

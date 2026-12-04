@@ -6,8 +6,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.network.ItemStackReference;
 
@@ -24,19 +23,17 @@ public record RequestLinkedStorageContentsPayload(UUID groupId, long knownRevisi
 		return TYPE;
 	}
 
-	public static void handlePayload(RequestLinkedStorageContentsPayload payload, IPayloadContext context) {
-		context.enqueueWork(() -> {
-			if (!(context.player() instanceof ServerPlayer player)) {
-				return;
-			}
+	public static void handlePayload(RequestLinkedStorageContentsPayload payload, ServerPlayNetworking.Context context) {
+		if (!(context.player() instanceof ServerPlayer player)) {
+			return;
+		}
 
-			LinkedStorageGroupManager manager = LinkedStorageGroupsSavedData.get(player.level()).manager();
-			if (!LinkedStorageEndpointAccessProviders.hasGroupEndpoint(player, manager, payload.groupId, payload.itemReference)) {
-				return;
-			}
-			if (manager.getRevision(payload.groupId) != payload.knownRevision) {
-				PacketDistributor.sendToPlayer(player, LinkedStorageContentsPayload.createSnapshot(player.level(), payload.groupId));
-			}
-		});
+		LinkedStorageGroupManager manager = LinkedStorageGroupsSavedData.get(player.level()).manager();
+		if (!LinkedStorageEndpointAccessProviders.hasGroupEndpoint(player, manager, payload.groupId, payload.itemReference)) {
+			return;
+		}
+		if (manager.getRevision(payload.groupId) != payload.knownRevision) {
+			ServerPlayNetworking.send(player, LinkedStorageContentsPayload.createSnapshot(player.level(), payload.groupId));
+		}
 	}
 }

@@ -6,9 +6,8 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.AbstractCookingRecipe;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.event.EventHooks;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SlotSuppliedHandler;
 
 import java.util.ArrayList;
@@ -54,7 +53,7 @@ public class CookingLogicContainer<T extends AbstractCookingRecipe> {
 					supplyCoookingLogic.get().awardUsedRecipesAndPopExperience(serverplayer);
 				}
 
-				EventHooks.firePlayerSmeltedEvent(player, stack, removeCount);
+				// TODO(port): NeoForge EventHooks.firePlayerSmeltedEvent has no Fabric event yet
 				removeCount = 0;
 			}
 		});
@@ -94,7 +93,7 @@ public class CookingLogicContainer<T extends AbstractCookingRecipe> {
 	}
 
 	private static class CookingSlot extends SlotSuppliedHandler {
-		public CookingSlot(Supplier<ResourceHandler<ItemResource>> itemHandlerSupplier, int slot, int xPosition, int yPosition) {
+		public CookingSlot(Supplier<SlottedStorage<ItemVariant>> itemHandlerSupplier, int slot, int xPosition, int yPosition) {
 			super(itemHandlerSupplier, slot, xPosition, yPosition);
 		}
 

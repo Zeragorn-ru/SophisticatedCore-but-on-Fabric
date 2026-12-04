@@ -1,7 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.jei;
 
 import com.google.common.collect.Maps;
-import mezz.jei.library.plugins.vanilla.crafting.JeiShapedRecipe;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderSet;
 import net.minecraft.resources.ResourceKey;
@@ -13,8 +12,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.item.crafting.display.SlotDisplay;
 import net.minecraft.world.level.ItemLike;
-import net.neoforged.neoforge.common.crafting.CompoundIngredient;
-import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
+import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.ComponentIngredients;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.ShapedRecipeDisplayBuilder;
 
 import java.util.ArrayList;
@@ -51,7 +49,7 @@ public class JeiShapedRecipeDisplayBuilder extends ShapedRecipeDisplayBuilder<Cr
 
 	@Override
 	public JeiShapedRecipeDisplayBuilder define(Character symbol, ItemStack itemStack) {
-		return define(symbol, DataComponentIngredient.of(true, itemStack),
+		return define(symbol, ComponentIngredients.of(itemStack),
 				new SlotDisplay.ItemStackSlotDisplay(ItemStackTemplate.fromNonEmptyStack(itemStack)));
 	}
 
@@ -80,10 +78,10 @@ public class JeiShapedRecipeDisplayBuilder extends ShapedRecipeDisplayBuilder<Cr
 		}
 
 		if (itemStacks.size() == 1) {
-			return DataComponentIngredient.of(true, itemStacks.getFirst());
+			return ComponentIngredients.of(itemStacks.getFirst());
 		}
 
-		return CompoundIngredient.of(itemStacks.stream().map(stack -> DataComponentIngredient.of(true, stack)).toArray(Ingredient[]::new));
+		return ComponentIngredients.ofAny(itemStacks);
 	}
 
 	@Override
@@ -109,7 +107,7 @@ public class JeiShapedRecipeDisplayBuilder extends ShapedRecipeDisplayBuilder<Cr
 
 	@Override
 	public ShapedRecipeDisplayBuilder<CraftingRecipe> define(ItemStack itemStack) {
-		ingredients.add(Optional.of(DataComponentIngredient.of(true, itemStack)));
+		ingredients.add(Optional.of(ComponentIngredients.of(itemStack)));
 		displays.add(new SlotDisplay.ItemStackSlotDisplay(ItemStackTemplate.fromNonEmptyStack(itemStack)));
 		return this;
 	}
@@ -138,6 +136,8 @@ public class JeiShapedRecipeDisplayBuilder extends ShapedRecipeDisplayBuilder<Cr
 			displays = this.displays;
 		}
 
-		generator.acceptCrafting(new RecipeHolder<>(id, new JeiShapedRecipe("", CraftingBookCategory.MISC, pattern, displays, result)));
+		// TODO(port): JEI's JeiShapedRecipe (mezz.jei.library, not on the compile classpath) also carried per-slot displays; they are dropped here
+		generator.acceptCrafting(new RecipeHolder<>(id, new ShapedRecipe(new Recipe.CommonInfo(true),
+				new CraftingRecipe.CraftingBookInfo(CraftingBookCategory.MISC, ""), pattern, result)));
 	}
 }

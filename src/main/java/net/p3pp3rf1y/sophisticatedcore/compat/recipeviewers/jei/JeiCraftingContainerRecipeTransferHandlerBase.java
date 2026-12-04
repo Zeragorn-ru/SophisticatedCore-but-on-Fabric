@@ -20,7 +20,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.ICraftingContainer;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
@@ -115,7 +115,7 @@ public abstract class JeiCraftingContainerRecipeTransferHandlerBase<C extends St
 			if (recipeTypeId != null) {
 				JeiTransferRecipePayload packet = new JeiTransferRecipePayload(recipe.id(), recipeTypeId, toSlotTransfers(transferOperations.results),
 						craftingSlotIndexes, inventorySlotIndexes, maxTransfer);
-				ClientPacketDistributor.sendToServer(packet);
+				ClientPlayNetworking.send(packet);
 			}
 		}
 

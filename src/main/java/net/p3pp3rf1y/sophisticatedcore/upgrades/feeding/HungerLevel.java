@@ -5,7 +5,6 @@ import com.mojang.serialization.Codec;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.StringRepresentable;
-import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 
 import java.util.Map;
 
@@ -13,7 +12,7 @@ public enum HungerLevel implements StringRepresentable {
 	ANY("any"), HALF("half"), FULL("full");
 
 	public static final Codec<HungerLevel> CODEC = StringRepresentable.fromEnum(HungerLevel::values);
-	public static final StreamCodec<FriendlyByteBuf, HungerLevel> STREAM_CODEC = NeoForgeStreamCodecs.enumCodec(HungerLevel.class);
+	public static final StreamCodec<FriendlyByteBuf, HungerLevel> STREAM_CODEC = StreamCodec.of(FriendlyByteBuf::writeEnum, buf -> buf.readEnum(HungerLevel.class));
 
 	private final String name;
 

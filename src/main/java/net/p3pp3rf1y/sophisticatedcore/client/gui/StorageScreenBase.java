@@ -31,7 +31,7 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.Config;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.api.InventoryLayout;
@@ -1085,7 +1085,7 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 			ItemStack slotItem = slot2.getItem();
 			if (ItemStack.isSameItemSameComponents(lastQuickMoved, slotItem)) {
 				if (menu.isStorageInventorySlot(slot2.index) && slotItem.getCount() > slotItem.getMaxStackSize()) {
-					ClientPacketDistributor.sendToServer(new TransferFullSlotPayload(slot2.index));
+					ClientPlayNetworking.send(new TransferFullSlotPayload(slot2.index));
 				} else {
 					slotClicked(slot2, slot2.index, button, ContainerInput.QUICK_MOVE);
 				}
@@ -1170,7 +1170,7 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 			}
 		}
 		if (event.hasShiftDown() && event.hasControlDown() && slot != null && menu.isStorageInventorySlot(slot.index) && event.button() == 0) {
-			ClientPacketDistributor.sendToServer(new TransferFullSlotPayload(slot.index));
+			ClientPlayNetworking.send(new TransferFullSlotPayload(slot.index));
 			return true;
 		}
 		GuiEventListener focused = getFocused();
@@ -1187,7 +1187,7 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 			return true;
 		} else {
 			InputConstants.Key mouseKey = InputConstants.Type.MOUSE.getOrCreate(event.button());
-			boolean flag = this.minecraft.options.keyPickItem.isActiveAndMatches(mouseKey);
+			boolean flag = this.minecraft.options.keyPickItem.matches(mouseKey);
 			Slot slot = this.getHoveredSlot(event.x(), event.y());
 			this.doubleclick = this.lastClickSlot == slot && doubleClicked;
 			this.skipNextRelease = false;
@@ -1212,7 +1212,7 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 
 				if (k != -1 && !this.isQuickCrafting) {
 					if (this.menu.getCarried().isEmpty()) {
-						if (this.minecraft.options.keyPickItem.isActiveAndMatches(mouseKey)) {
+						if (this.minecraft.options.keyPickItem.matches(mouseKey)) {
 							this.slotClicked(slot, k, event.button(), ContainerInput.CLONE);
 						} else {
 							boolean flag2 = k != -999 && event.hasShiftDown();
@@ -1236,7 +1236,7 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 							this.quickCraftingType = 0;
 						} else if (event.button() == 1) {
 							this.quickCraftingType = 1;
-						} else if (this.minecraft.options.keyPickItem.isActiveAndMatches(mouseKey)) {
+						} else if (this.minecraft.options.keyPickItem.matches(mouseKey)) {
 							this.quickCraftingType = 2;
 						}
 					}
@@ -1572,5 +1572,17 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 				return definition.getTooltip();
 			}
 		}
+	}
+
+	public int getGuiLeft() {
+		return leftPos;
+	}
+
+	public int getGuiTop() {
+		return topPos;
+	}
+
+	public @Nullable Slot getSlotUnderMouse() {
+		return hoveredSlot;
 	}
 }

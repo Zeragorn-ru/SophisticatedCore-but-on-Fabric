@@ -35,11 +35,11 @@ public class RecipeViewerRecipeHelper {
 		}
 
 		if (recipe instanceof ShapelessRecipe shapelessRecipe) {
-			return Optional.of(shapelessRecipe.ingredients);
+			return Optional.of(RecipeFields.shapelessIngredients(shapelessRecipe));
 		}
 
 		if (recipe instanceof IWrapperRecipe<?> wrapperRecipe && wrapperRecipe.getCompose() instanceof ShapelessRecipe shapelessRecipe) {
-			return Optional.of(shapelessRecipe.ingredients);
+			return Optional.of(RecipeFields.shapelessIngredients(shapelessRecipe));
 		}
 
 		return Optional.empty();
@@ -51,18 +51,18 @@ public class RecipeViewerRecipeHelper {
 		}
 
 		if (recipe instanceof ShapelessRecipe shapelessRecipe) {
-			return Optional.of(shapelessRecipe.result.create());
+			return Optional.of(RecipeFields.shapelessResult(shapelessRecipe).create());
 		}
 
 		if (recipe instanceof IWrapperRecipe<?> wrapperRecipe && wrapperRecipe.getCompose() instanceof ShapelessRecipe shapelessRecipe) {
-			return Optional.of(shapelessRecipe.result.create());
+			return Optional.of(RecipeFields.shapelessResult(shapelessRecipe).create());
 		}
 
 		return Optional.empty();
 	}
 
 	public static Collection<Optional<Ingredient>> getIngredients(Recipe<?> recipe) {
-		return getShapedRecipe(recipe).<Collection<Optional<Ingredient>>>map(shapedRecipe -> shapedRecipe.pattern.ingredients())
+		return getShapedRecipe(recipe).<Collection<Optional<Ingredient>>>map(shapedRecipe -> shapedRecipe.getIngredients())
 				.orElseGet(() -> getShapelessIngredients(recipe)
 						.<Collection<Optional<Ingredient>>>map(ingredients -> ingredients.stream().map(Optional::of).toList())
 						.orElseGet(Collections::emptyList));

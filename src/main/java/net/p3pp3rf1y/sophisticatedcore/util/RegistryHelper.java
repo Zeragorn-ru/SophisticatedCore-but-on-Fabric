@@ -7,9 +7,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.fml.util.thread.SidedThreadGroups;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.apache.commons.lang3.Validate;
 
 import java.util.Optional;
@@ -29,11 +26,11 @@ public class RegistryHelper {
 	}
 
 	public static Optional<RegistryAccess> getRegistryAccess() {
-		if (Thread.currentThread().getThreadGroup() != SidedThreadGroups.SERVER && FMLEnvironment.getDist().isClient()) {
+		if (ServerAccess.isClientOnlyThread()) {
 			return ClientLevelHelper.getRegistryAccess();
 		}
 
-		MinecraftServer currentServer = ServerLifecycleHooks.getCurrentServer();
+		MinecraftServer currentServer = ServerAccess.getCurrentServer();
 		if (currentServer == null) {
 			return Optional.empty();
 		}

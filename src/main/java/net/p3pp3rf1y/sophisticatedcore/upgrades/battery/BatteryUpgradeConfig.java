@@ -1,13 +1,13 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.battery;
 
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.PortConfigSpec;
 
 public class BatteryUpgradeConfig {
-	public final ModConfigSpec.IntValue energyPerSlotRow;
-	public final ModConfigSpec.DoubleValue stackMultiplierRatio;
-	public final ModConfigSpec.IntValue maxInputOutput;
+	public final PortConfigSpec.IntValue energyPerSlotRow;
+	public final PortConfigSpec.DoubleValue stackMultiplierRatio;
+	public final PortConfigSpec.IntValue maxInputOutput;
 
-	public BatteryUpgradeConfig(ModConfigSpec.Builder builder) {
+	public BatteryUpgradeConfig(PortConfigSpec.Builder builder) {
 		builder.comment("Battery Upgrade Settings").push("batteryUpgrade");
 		energyPerSlotRow = builder.comment("Energy in FE the battery upgrade will have per row of storage slots").defineInRange("energyPerSlotRow", 10000, 500,
 				50000);

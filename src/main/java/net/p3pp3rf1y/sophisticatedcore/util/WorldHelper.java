@@ -12,9 +12,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.FuelValues;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.dimension.DimensionType;
-import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.fml.util.thread.SidedThreadGroups;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -88,10 +85,10 @@ public class WorldHelper {
 	}
 
 	public static FuelValues getFuelValues() {
-		if (Thread.currentThread().getThreadGroup() != SidedThreadGroups.SERVER && FMLEnvironment.getDist().isClient()) {
+		if (ServerAccess.isClientOnlyThread()) {
 			return ClientLevelHelper.getFuelValues();
 		}
-		MinecraftServer currentServer = ServerLifecycleHooks.getCurrentServer();
+		MinecraftServer currentServer = ServerAccess.getCurrentServer();
 		if (currentServer == null) {
 			throw new IllegalArgumentException("Cannot get fuel values without a server instance.");
 		}

@@ -5,7 +5,6 @@ import com.mojang.serialization.Codec;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.StringRepresentable;
-import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 
 import java.util.Map;
 
@@ -15,7 +14,7 @@ public enum PrimaryMatch implements StringRepresentable {
 	private final String name;
 
 	public static final Codec<PrimaryMatch> CODEC = StringRepresentable.fromEnum(PrimaryMatch::values);
-	public static final StreamCodec<FriendlyByteBuf, PrimaryMatch> STREAM_CODEC = NeoForgeStreamCodecs.enumCodec(PrimaryMatch.class);
+	public static final StreamCodec<FriendlyByteBuf, PrimaryMatch> STREAM_CODEC = StreamCodec.of(FriendlyByteBuf::writeEnum, buf -> buf.readEnum(PrimaryMatch.class));
 
 	PrimaryMatch(String name) {
 		this.name = name;

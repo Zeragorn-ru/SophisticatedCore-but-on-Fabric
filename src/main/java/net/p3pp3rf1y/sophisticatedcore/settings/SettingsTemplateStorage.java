@@ -9,10 +9,10 @@ import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.storage.SavedDataStorage;
-import net.neoforged.fml.util.thread.SidedThreadGroups;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import net.p3pp3rf1y.sophisticatedcore.util.ServerAccess;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
 import net.p3pp3rf1y.sophisticatedcore.util.CodecHelper;
@@ -30,7 +30,7 @@ public class SettingsTemplateStorage extends SavedData {
 					.fieldOf("playerTemplates").forGetter(storage -> storage.playerTemplates),
 					Codec.unboundedMap(CodecHelper.STRING_ENCODED_UUID, Codec.unboundedMap(ExtraCodecs.NON_EMPTY_STRING, ContainerContents.SettingsData.CODEC))
 							.fieldOf("playerNamedTemplates").forGetter(storage -> storage.playerNamedTemplates))
-					.apply(builder, SettingsTemplateStorage::new)));
+					.apply(builder, SettingsTemplateStorage::new)), DataFixTypes.SAVED_DATA_COMMAND_STORAGE); // TODO(port): choose the data fix type for this mod's saved data
 
 	private Map<UUID, Map<Integer, ContainerContents.SettingsData>> playerTemplates = new HashMap<>();
 	private Map<UUID, Map<String, ContainerContents.SettingsData>> playerNamedTemplates = new HashMap<>();
@@ -89,8 +89,8 @@ public class SettingsTemplateStorage extends SavedData {
 	}
 
 	public static SettingsTemplateStorage get() {
-		if (Thread.currentThread().getThreadGroup() == SidedThreadGroups.SERVER) {
-			MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+		if (ServerAccess.isServerThread()) {
+			MinecraftServer server = ServerAccess.getCurrentServer();
 			if (server != null) {
 				ServerLevel overworld = server.getLevel(Level.OVERWORLD);
 				// noinspection ConstantConditions - by this time overworld is loaded

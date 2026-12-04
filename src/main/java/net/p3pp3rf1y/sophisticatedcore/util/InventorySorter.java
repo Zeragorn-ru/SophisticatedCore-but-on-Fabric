@@ -5,8 +5,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStackKey;
 
@@ -158,19 +158,19 @@ public class InventorySorter {
 		}
 	}
 
-	private static void emptySlot(ResourceHandler<ItemResource> handler, int slot) {
-		ItemResource resource = handler.getResource(slot);
-		if (!resource.isEmpty()) {
+	private static void emptySlot(SlottedStorage<ItemVariant> handler, int slot) {
+		ItemVariant resource = handler.getSlot(slot).getResource();
+		if (!resource.isBlank()) {
 			if (handler instanceof InventoryHandler inventoryHandler) {
 				inventoryHandler.setStackInSlotInternal(slot, ItemStack.EMPTY);
 			} else {
-				InventoryHelper.extract(handler, resource, handler.getAmountAsInt(slot));
+				InventoryHelper.extract(handler, resource, (int) handler.getSlot(slot).getAmount());
 			}
 		}
 	}
 
 	private static int placeStack(InventoryHandler handler, ItemStackKey current, int count, int slot, boolean countWithCurrentStack) {
-		return placeStack(current, count, slot, countWithCurrentStack, (s, stack) -> handler.getBaseCapacity(ItemResource.of(stack)), handler::getInternalStack,
+		return placeStack(current, count, slot, countWithCurrentStack, (s, stack) -> handler.getBaseCapacity(ItemVariant.of(stack)), handler::getInternalStack,
 				handler::setStackInSlotInternal);
 	}
 

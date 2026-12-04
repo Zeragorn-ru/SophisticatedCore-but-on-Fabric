@@ -1,18 +1,15 @@
 package net.p3pp3rf1y.sophisticatedcore.inventory;
 
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
-import net.neoforged.neoforge.common.MutableDataComponentHolder;
-import net.neoforged.neoforge.transfer.IndexModifier;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
 
-public class ComponentItemStacksHandler extends ItemStacksResourceHandler implements IndexModifier<ItemResource> {
-	protected final MutableDataComponentHolder parent;
+public class ComponentItemStacksHandler extends ItemStacksResourceHandler {
+	protected final ItemStack parent;
 	protected final DataComponentType<ItemContainerContents> component;
 
-	public ComponentItemStacksHandler(MutableDataComponentHolder parent, DataComponentType<ItemContainerContents> component, int size) {
+	public ComponentItemStacksHandler(ItemStack parent, DataComponentType<ItemContainerContents> component, int size) {
 		super(size);
 		this.parent = parent;
 		this.component = component;
@@ -35,9 +32,10 @@ public class ComponentItemStacksHandler extends ItemStacksResourceHandler implem
 	}
 
 	@Override
-	public boolean isValid(int index, ItemResource resource) {
+	public boolean isValid(int index, ItemVariant resource) {
 		ItemStack stack = resource.toStack();
-		return stack.getItem().canFitInsideContainerItems(stack);
+		// TODO(port): ItemStack-level canFitInsideContainerItems no longer exists in 26.2; checking the item only.
+		return stack.getItem().canFitInsideContainerItems();
 	}
 
 	public ItemStack getStackInSlot(int slot) {

@@ -4,7 +4,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.settings.main.MainSettingsCategoryData;
 import net.p3pp3rf1y.sophisticatedcore.settings.main.PlayerMainSettingsSavedData;
@@ -19,7 +19,7 @@ public record SyncPlayerSettingsPayload(String name, MainSettingsCategoryData da
 		return TYPE;
 	}
 
-	public static void handlePayload(SyncPlayerSettingsPayload payload, IPayloadContext context) {
+	public static void handlePayload(SyncPlayerSettingsPayload payload, ClientPlayNetworking.Context context) {
 		PlayerMainSettingsSavedData.get().put(context.player().getUUID(), payload.name, payload.data);
 	}
 }

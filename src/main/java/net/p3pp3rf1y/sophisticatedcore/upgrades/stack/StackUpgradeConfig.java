@@ -4,7 +4,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.p3pp3rf1y.sophisticatedcore.Config.ModConfigSpec;
 import net.p3pp3rf1y.sophisticatedcore.Config;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.util.RegistryHelper;
@@ -25,7 +25,7 @@ public class StackUpgradeConfig {
 		builder.comment("Stack Upgrade Settings").push("stackUpgrade");
 		nonStackableItemsList = builder
 				.comment("List of items that are not supposed to stack in storage even when stack upgrade is inserted. Item registry names are expected here.")
-				.defineList("nonStackableItems", this::getDefaultNonStackableList, () -> "minecraft:bundle",
+				.defineListAllowEmpty("nonStackableItems", this::getDefaultNonStackableList, () -> "minecraft:bundle",
 						itemName -> itemName instanceof String s && s.matches(REGISTRY_NAME_MATCHER));
 		builder.pop();
 	}

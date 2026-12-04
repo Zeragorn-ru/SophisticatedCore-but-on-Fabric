@@ -3,7 +3,8 @@ package net.p3pp3rf1y.sophisticatedcore.upgrades.voiding;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerBase;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerType;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.FilterLogic;
@@ -23,7 +24,7 @@ public class VoidUpgradeContainer extends UpgradeContainerBase<VoidUpgradeWrappe
 		super(player, containerId, wrapper, type);
 		fluidFilterContainer = new FluidFilterContainer(player, this, supplyFromWrapper(VoidUpgradeWrapper::getFluidFilterLogic)) {
 			@Override
-			public void setFluid(int index, FluidStack fluid) {
+			public void setFluid(int index, ResourceAmount<FluidVariant> fluid) {
 				super.setFluid(index, fluid);
 				if (!syncingFilters) {
 					syncingFilters = true;
@@ -54,7 +55,7 @@ public class VoidUpgradeContainer extends UpgradeContainerBase<VoidUpgradeWrappe
 
 	private void clearFluidFilter(int slot) {
 		syncingFilters = true;
-		fluidFilterContainer.setFluid(slot, FluidStack.EMPTY);
+		fluidFilterContainer.setFluid(slot, new ResourceAmount<>(FluidVariant.blank(), 0));
 		syncingFilters = false;
 	}
 

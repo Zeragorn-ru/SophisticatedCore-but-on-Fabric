@@ -2,17 +2,18 @@ package net.p3pp3rf1y.sophisticatedcore.client.gui.controls;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractScrollArea;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.gui.widget.ScrollPanel;
 import org.joml.Matrix3x2fStack;
 
 import java.util.Optional;
 import java.util.function.Predicate;
 
-public class InventoryScrollPanel extends ScrollPanel {
+public class InventoryScrollPanel extends AbstractScrollArea {
 	private static final int TOP_Y_OFFSET = 1;
 	private static boolean restrictScrollToScrollbar = false;
 
@@ -27,7 +28,8 @@ public class InventoryScrollPanel extends ScrollPanel {
 
 	public InventoryScrollPanel(Minecraft client, IInventoryScreen screen, int firstSlotIndex, int numberOfSlots, int slotsInARow, int height, int top,
 			int left) {
-		super(client, slotsInARow * 18 + 6, height, top, left, 0);
+		// TODO(port): client is unused now that NeoForge ScrollPanel is replaced by AbstractScrollArea
+		super(left, top, slotsInARow * 18 + 6, height, Component.empty(), AbstractScrollArea.defaultSettings(18));
 		this.screen = screen;
 		this.firstSlotIndex = firstSlotIndex;
 		this.numberOfSlots = numberOfSlots;
@@ -35,23 +37,20 @@ public class InventoryScrollPanel extends ScrollPanel {
 	}
 
 	@Override
-	protected int getScrollAmount() {
+	protected double scrollRate() {
 		return 18;
 	}
 
 	@Override
-	protected int getContentHeight() {
+	protected int contentHeight() {
 		int rows = numberOfSlots / slotsInARow + (numberOfSlots % slotsInARow > 0 ? 1 : 0);
 		return rows * 18;
 	}
 
 	@Override
-	protected void drawBackground(GuiGraphicsExtractor guiGraphics, float partialTick) {
+	protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+		guiGraphics.enableScissor(getX(), getY(), getX() + getWidth(), getY() + getHeight());
 		screen.drawSlotBg(guiGraphics, screen.getVisibleSlotsCount());
-	}
-
-	@Override
-	protected void drawPanel(GuiGraphicsExtractor guiGraphics, int entryRight, int relativeY, int mouseX, int mouseY) {
 		Matrix3x2fStack pose = guiGraphics.pose();
 		pose.pushMatrix();
 		pose.translate(screen.getLeftX(), screen.getTopY());
@@ -59,6 +58,8 @@ public class InventoryScrollPanel extends ScrollPanel {
 		screen.extractStorageInventorySlots(guiGraphics, mouseX, mouseY, isMouseOver(mouseX, mouseY));
 
 		pose.popMatrix();
+		guiGraphics.disableScissor();
+		extractScrollbar(guiGraphics, mouseX, mouseY);
 	}
 
 	public Optional<Slot> getHoveredSlot(double mouseX, double mouseY) {
@@ -104,7 +105,7 @@ public class InventoryScrollPanel extends ScrollPanel {
 	}
 
 	@Override
-	public void updateNarration(NarrationElementOutput narrationElementOutput) {
+	protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
 		// noop
 	}
 
@@ -135,14 +136,14 @@ public class InventoryScrollPanel extends ScrollPanel {
 	}
 
 	public void resetScrollDistance() {
-		scrollDistance = 0;
+		setScrollAmount(0);
 	}
 
 	public void updateSlotsPosition() {
 		screen.setVisibleSlotsCount(0);
 		int filteredSlotsCount = 0;
 		for (int i = firstSlotIndex; i < firstSlotIndex + numberOfSlots; i++) {
-			int rowOffset = (int) scrollDistance / 18;
+			int rowOffset = (int) scrollAmount() / 18;
 			int row = filteredSlotsCount / slotsInARow - rowOffset;
 			boolean matchesFilter = screen.getStackFilter().test(screen.getSlot(i).getItem());
 			if (matchesFilter) {
@@ -150,9 +151,9 @@ public class InventoryScrollPanel extends ScrollPanel {
 			}
 
 			int column = screen.getVisibleSlotsCount() % slotsInARow;
-			int newY = top - screen.getTopY() + row * 18 + TOP_Y_OFFSET;
-			int newX = left - screen.getLeftX() + column * 18 + 1;
-			if (newY < 1 || newY > height || !matchesFilter) {
+			int newY = getY() - screen.getTopY() + row * 18 + TOP_Y_OFFSET;
+			int newX = getX() - screen.getLeftX() + column * 18 + 1;
+			if (newY < 1 || newY > getHeight() || !matchesFilter) {
 				newY = -100;
 			} else {
 				screen.setVisibleSlotsCount(screen.getVisibleSlotsCount() + 1);

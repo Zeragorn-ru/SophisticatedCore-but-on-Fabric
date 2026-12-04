@@ -26,10 +26,10 @@ import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.transfer.access.ItemAccess;
-import net.neoforged.neoforge.transfer.item.ItemAccessItemHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
+import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStacksResourceHandler;
 import net.p3pp3rf1y.sophisticatedcore.util.InventoryHelper;
 import net.p3pp3rf1y.sophisticatedcore.util.RecipeHelper;
 import net.p3pp3rf1y.sophisticatedcore.util.WorldHelper;
@@ -222,35 +222,35 @@ public class CookingLogic<T extends AbstractCookingRecipe> {
 	}
 
 	private void addStoredExperience(float experience) {
-		upgrade.set(ModCoreDataComponents.STORED_XP, getStoredExperience() + experience);
+		upgrade.set(ModCoreDataComponents.STORED_XP.get(), getStoredExperience() + experience);
 		save();
 	}
 
 	public float getStoredExperience() {
-		return upgrade.getOrDefault(ModCoreDataComponents.STORED_XP, 0f);
+		return upgrade.getOrDefault(ModCoreDataComponents.STORED_XP.get(), 0f);
 	}
 
 	public void drainStoredExperience(float xp) {
 		float storedXp = getStoredExperience();
 		storedXp = Math.max(0, storedXp - xp);
-		upgrade.set(ModCoreDataComponents.STORED_XP, storedXp);
+		upgrade.set(ModCoreDataComponents.STORED_XP.get(), storedXp);
 		save();
 	}
 
 	private void incrementRecipeUsed(ResourceKey<Recipe<?>> recipeId) {
 		Object2IntOpenHashMap<ResourceKey<Recipe<?>>> recipesUsed = new Object2IntOpenHashMap<>(getRecipesUsed());
 		recipesUsed.addTo(recipeId, 1);
-		upgrade.set(ModCoreDataComponents.RECIPES_USED, recipesUsed);
+		upgrade.set(ModCoreDataComponents.RECIPES_USED.get(), recipesUsed);
 		save();
 	}
 
 	private void clearRecipesUsed() {
-		upgrade.set(ModCoreDataComponents.RECIPES_USED, Map.of());
+		upgrade.set(ModCoreDataComponents.RECIPES_USED.get(), Map.of());
 		save();
 	}
 
 	private Map<ResourceKey<Recipe<?>>, Integer> getRecipesUsed() {
-		return upgrade.getOrDefault(ModCoreDataComponents.RECIPES_USED, Map.of());
+		return upgrade.getOrDefault(ModCoreDataComponents.RECIPES_USED.get(), Map.of());
 	}
 
 	public void setCookInput(ItemStack input) {
@@ -336,7 +336,8 @@ public class CookingLogic<T extends AbstractCookingRecipe> {
 	}
 
 	private static <T extends AbstractCookingRecipe> int getBurnTime(ItemStack fuel, RecipeType<T> recipeType, float burnTimeModifier) {
-		return (int) (fuel.getBurnTime(recipeType, WorldHelper.getFuelValues()) * burnTimeModifier);
+		// TODO(port): recipe-type specific burn times (NeoForge ItemStack#getBurnTime) are not used yet
+		return (int) (WorldHelper.getFuelValues().burnDuration(fuel) * burnTimeModifier);
 	}
 
 	public ItemStack getCookOutput() {
@@ -367,47 +368,47 @@ public class CookingLogic<T extends AbstractCookingRecipe> {
 	}
 
 	public long getBurnTimeFinish() {
-		return upgrade.getOrDefault(ModCoreDataComponents.BURN_TIME_FINISH, 0L);
+		return upgrade.getOrDefault(ModCoreDataComponents.BURN_TIME_FINISH.get(), 0L);
 	}
 
 	private void setBurnTimeFinish(long burnTimeFinish) {
-		upgrade.set(ModCoreDataComponents.BURN_TIME_FINISH, burnTimeFinish);
+		upgrade.set(ModCoreDataComponents.BURN_TIME_FINISH.get(), burnTimeFinish);
 		save();
 	}
 
 	public int getBurnTimeTotal() {
-		return upgrade.getOrDefault(ModCoreDataComponents.BURN_TIME_TOTAL, 0);
+		return upgrade.getOrDefault(ModCoreDataComponents.BURN_TIME_TOTAL.get(), 0);
 	}
 
 	private void setBurnTimeTotal(int burnTimeTotal) {
-		upgrade.set(ModCoreDataComponents.BURN_TIME_TOTAL, burnTimeTotal);
+		upgrade.set(ModCoreDataComponents.BURN_TIME_TOTAL.get(), burnTimeTotal);
 		save();
 	}
 
 	public long getCookTimeFinish() {
-		return upgrade.getOrDefault(ModCoreDataComponents.COOK_TIME_FINISH, -1L);
+		return upgrade.getOrDefault(ModCoreDataComponents.COOK_TIME_FINISH.get(), -1L);
 	}
 
 	private void setCookTimeFinish(long cookTimeFinish) {
-		upgrade.set(ModCoreDataComponents.COOK_TIME_FINISH, cookTimeFinish);
+		upgrade.set(ModCoreDataComponents.COOK_TIME_FINISH.get(), cookTimeFinish);
 		save();
 	}
 
 	public int getCookTimeTotal() {
-		return upgrade.getOrDefault(ModCoreDataComponents.COOK_TIME_TOTAL, 0);
+		return upgrade.getOrDefault(ModCoreDataComponents.COOK_TIME_TOTAL.get(), 0);
 	}
 
 	private void setCookTimeTotal(int cookTimeTotal) {
-		upgrade.set(ModCoreDataComponents.COOK_TIME_TOTAL, cookTimeTotal);
+		upgrade.set(ModCoreDataComponents.COOK_TIME_TOTAL.get(), cookTimeTotal);
 		save();
 	}
 
 	public boolean isCooking() {
-		return upgrade.getOrDefault(ModCoreDataComponents.IS_COOKING, false);
+		return upgrade.getOrDefault(ModCoreDataComponents.IS_COOKING.get(), false);
 	}
 
 	private void setIsCooking(boolean isCooking) {
-		upgrade.set(ModCoreDataComponents.IS_COOKING, isCooking);
+		upgrade.set(ModCoreDataComponents.IS_COOKING.get(), isCooking);
 		save();
 	}
 
@@ -448,19 +449,21 @@ public class CookingLogic<T extends AbstractCookingRecipe> {
 		drainStoredExperience(i);
 	}
 
-	public class CookingComponentItemHandler extends ItemAccessItemHandler {
+	// TODO(port): was ItemAccessItemHandler over the upgrade's COOKING_INVENTORY component; contents are still read from
+	// and written back to that component, but the Fabric transaction/journal part is not ported yet.
+	public class CookingComponentItemHandler extends ItemStacksResourceHandler {
 		public CookingComponentItemHandler() {
-			super(ItemAccess.forStack(CookingLogic.this.upgrade), ModCoreDataComponents.COOKING_INVENTORY.get(), 3);
+			super(3);
 		}
 
 		@Override
-		protected ItemResource update(ItemResource accessResource, int index, ItemResource newResource, int newAmount) {
-			ItemResource result = super.update(accessResource, index, newResource, newAmount);
-			save();
-			if (index == COOK_INPUT_SLOT) {
-				cookingRecipeInitialized = false;
-			}
-			return result;
+		public long insert(int index, ItemVariant resource, long amount, TransactionContext transaction) {
+			return 0;
+		}
+
+		@Override
+		public long extract(int index, ItemVariant resource, long amount, TransactionContext transaction) {
+			return 0;
 		}
 
 		public ItemStack getStackInSlot(int slot) {
@@ -469,9 +472,9 @@ public class CookingLogic<T extends AbstractCookingRecipe> {
 		}
 
 		@Override
-		public boolean isValid(int index, ItemResource resource) {
+		public boolean isValid(int index, ItemVariant resource) {
 			ItemStack stack = getStackInSlot(index);
-			if (resource.isEmpty() || resource.matches(stack)) {
+			if (resource.isBlank() || resource.matches(stack)) {
 				return true;
 			}
 
@@ -483,7 +486,7 @@ public class CookingLogic<T extends AbstractCookingRecipe> {
 		}
 
 		public void setStackInSlot(int index, ItemStack stack) {
-			ItemResource resource = ItemResource.of(stack);
+			ItemVariant resource = ItemVariant.of(stack);
 			if (!isValid(index, resource)) {
 				return;
 			}
@@ -499,15 +502,21 @@ public class CookingLogic<T extends AbstractCookingRecipe> {
 			ItemContainerContents contents = getContentsFromStack();
 			ItemStack existing = getStackFromContents(contents, slot);
 			if (!ItemStack.matches(stack, existing)) {
-				NonNullList<ItemStack> list = NonNullList.withSize(Math.max(contents.getSlots(), this.size), ItemStack.EMPTY);
+				NonNullList<ItemStack> list = NonNullList.withSize(Math.max((int) contents.allItemsCopyStream().count(), size()), ItemStack.EMPTY);
 				contents.copyInto(list);
 				list.set(slot, stack);
-				upgrade.set(component, ItemContainerContents.fromItems(list));
+				CookingLogic.this.upgrade.set(ModCoreDataComponents.COOKING_INVENTORY.get(), ItemContainerContents.fromItems(list));
 			}
 		}
 
 		private ItemContainerContents getContentsFromStack() {
 			return CookingLogic.this.upgrade.getOrDefault(ModCoreDataComponents.COOKING_INVENTORY.get(), ItemContainerContents.EMPTY);
 		}
+	}
+
+	private static ItemStack getStackFromContents(ItemContainerContents contents, int slot) {
+		NonNullList<ItemStack> list = NonNullList.withSize(Math.max(slot + 1, (int) contents.allItemsCopyStream().count()), ItemStack.EMPTY);
+		contents.copyInto(list);
+		return list.get(slot);
 	}
 }

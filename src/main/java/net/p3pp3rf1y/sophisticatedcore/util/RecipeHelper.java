@@ -8,6 +8,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.util.context.ContextMap;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -18,9 +19,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 import net.minecraft.world.level.Level;
-import net.neoforged.fml.util.thread.SidedThreadGroups;
-import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
-import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.crafting.CustomShapelessRecipe;
 import org.jspecify.annotations.Nullable;
@@ -63,7 +61,7 @@ public class RecipeHelper {
 	}
 
 	private static RecipeCache getCache() {
-		if (Thread.currentThread().getThreadGroup() == SidedThreadGroups.SERVER) {
+		if (ServerAccess.isServerThread()) {
 			if (serverCache == null) {
 				serverCache = new RecipeCache();
 			}
@@ -77,7 +75,7 @@ public class RecipeHelper {
 	}
 
 	private static <T> T getFromCache(Function<RecipeCache, T> getter, T defaultValue) {
-		if (Thread.currentThread().getThreadGroup() == SidedThreadGroups.SERVER) {
+		if (ServerAccess.isServerThread()) {
 			return serverCache == null ? defaultValue : getter.apply(serverCache);
 		} else {
 			return clientCache == null ? defaultValue : getter.apply(clientCache);
@@ -88,21 +86,20 @@ public class RecipeHelper {
 		runOnCache(cache -> cache.addRecipeChangeListener(runnable));
 	}
 
-	@SuppressWarnings("unused") // event parameter used to identify which event this listener is for
-	public static void onRecipesUpdated(RecipesReceivedEvent event) {
+	// Called from ServerLifecycleEvents.END_DATA_PACK_RELOAD / SYNC_DATA_PACK_CONTENTS (wire up at mod init).
+	public static void onRecipesUpdated() {
 		runOnCache(cache -> {
 			cache.clearCache();
 			cache.recipeChangeListeners.notifyAllListeners();
 		});
 	}
 
-	@SuppressWarnings("unused") // event parameter used to identify which event this listener is for
-	public static void onDataPackSync(OnDatapackSyncEvent event) {
+	// TODO(port): NeoForge's OnDatapackSyncEvent.sendRecipes(CRAFTING, STONECUTTING) has no Fabric equivalent; vanilla already syncs recipes.
+	public static void onDataPackSync() {
 		runOnCache(cache -> {
 			cache.clearCache();
 			cache.recipeChangeListeners.notifyAllListeners();
 		});
-		event.sendRecipes(RecipeType.CRAFTING, RecipeType.STONECUTTING);
 	}
 
 	private static Optional<Level> getLevel() {
@@ -375,8 +372,19 @@ public class RecipeHelper {
 		}
 	}
 
+	private static RecipeManager cachedRecipeManager;
+	private static RecipeMap cachedServerRecipeMap = RecipeMap.EMPTY;
+
 	private static RecipeMap getRecipeMap(Level level) {
-		return level instanceof ServerLevel serverLevel ? serverLevel.recipeAccess().recipeMap() : RECIPE_MAP;
+		// TODO(port): NeoForge exposed the reloaded RecipeMap on the server; here it is rebuilt from RecipeManager.getRecipes() whenever the manager instance changes.
+		if (level instanceof ServerLevel serverLevel && serverLevel.recipeAccess() instanceof RecipeManager recipeManager) {
+			if (recipeManager != cachedRecipeManager) {
+				cachedServerRecipeMap = RecipeMap.create(recipeManager.getRecipes());
+				cachedRecipeManager = recipeManager;
+			}
+			return cachedServerRecipeMap;
+		}
+		return RECIPE_MAP;
 	}
 
 	public static <I extends RecipeInput, T extends Recipe<I>> List<RecipeHolder<T>> safeGetRecipesFor(RecipeType<T> recipeType, I inventory, Level level) {
@@ -390,9 +398,9 @@ public class RecipeHelper {
 
 	public static Collection<Optional<Ingredient>> getIngredients(Recipe<?> recipe) {
 		if (recipe instanceof ShapedRecipe shapedRecipe) {
-			return shapedRecipe.pattern.ingredients();
+			return shapedRecipe.getIngredients();
 		} else if (recipe instanceof ShapelessRecipe shapelessRecipe) {
-			return shapelessRecipe.ingredients.stream().map(Optional::of).toList();
+			return shapelessRecipe.placementInfo().ingredients().stream().map(Optional::of).toList();
 		} else if (recipe instanceof CustomShapelessRecipe customShapelessRecipe) {
 			return customShapelessRecipe.getIngredients().stream().map(Optional::of).toList();
 		}
@@ -605,7 +613,7 @@ public class RecipeHelper {
 	}
 
 	public static ContextMap getContextMap() {
-		return getLevel().map(SlotDisplayContext::fromLevel).orElse(ContextMap.EMPTY);
+		return getLevel().map(SlotDisplayContext::fromLevel).orElseGet(() -> new ContextMap.Builder().create(SlotDisplayContext.CONTEXT));
 	}
 
 	private static class RecipeCache {

@@ -79,10 +79,10 @@ public class MemorySettingsTab extends SettingsTab<MemorySettingsContainer> {
 	@Override
 	public void extractSlotStackOverlay(GuiGraphicsExtractor guiGraphics, Slot slot, boolean templateLoadHovered) {
 		if (templateLoadHovered) {
-			if (!getSettingsContainer().getSelectedTemplatesMemorizedStack(slot.getSlotIndex()).isEmpty()) {
+			if (!getSettingsContainer().getSelectedTemplatesMemorizedStack(slot.getContainerSlot()).isEmpty()) {
 				drawMemorizedStackOverlay(guiGraphics, slot);
 			}
-		} else if (getSettingsContainer().isSlotSelected(slot.getSlotIndex())) {
+		} else if (getSettingsContainer().isSlotSelected(slot.getContainerSlot())) {
 			drawMemorizedStackOverlay(guiGraphics, slot);
 		}
 	}

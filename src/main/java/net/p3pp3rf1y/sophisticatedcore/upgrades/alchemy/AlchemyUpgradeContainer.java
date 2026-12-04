@@ -4,7 +4,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.FilterSlotItemHandler;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
@@ -29,9 +29,9 @@ public class AlchemyUpgradeContainer extends UpgradeContainerBase<AlchemyUpgrade
 				(slot, resource, amount) -> slots.add(new FilterSlotItemHandler(supplyFromWrapper(AlchemyUpgradeWrapper::getFilterHandler), slot, 0, 0) {
 					@Override
 					public boolean mayPlace(ItemStack stack) {
-						return stack.isEmpty() || getResourceHandler().isValid(slot, ItemResource.of(stack));
+						return stack.isEmpty() || getResourceHandler().isValid(slot, ItemVariant.of(stack));
 					}
-				}.setBackground(EMPTY_POTION_SLOT_BACKGROUND)));
+				} /* TODO(port): NeoForge Slot#setBackground(EMPTY_POTION_SLOT_BACKGROUND) not ported yet */));
 	}
 
 	@Override
@@ -64,7 +64,7 @@ public class AlchemyUpgradeContainer extends UpgradeContainerBase<AlchemyUpgrade
 	}
 
 	public void toggleCondition(int slot) {
-		if (upgradeWrapper.getFilterHandler().getResource(slot).isEmpty()) {
+		if (upgradeWrapper.getFilterHandler().getResource(slot).isBlank()) {
 			return;
 		}
 

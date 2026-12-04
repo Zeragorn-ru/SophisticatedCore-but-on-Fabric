@@ -5,7 +5,7 @@ import com.mojang.serialization.Codec;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.StringRepresentable;
-import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
+import net.minecraft.network.codec.ByteBufCodecs;
 
 import java.util.Map;
 
@@ -18,7 +18,7 @@ public enum VoidType implements StringRepresentable {
 	}
 
 	public static final Codec<VoidType> CODEC = StringRepresentable.fromEnum(VoidType::values);
-	public static final StreamCodec<FriendlyByteBuf, VoidType> STREAM_CODEC = NeoForgeStreamCodecs.enumCodec(VoidType.class);
+	public static final StreamCodec<FriendlyByteBuf, VoidType> STREAM_CODEC = ByteBufCodecs.<VoidType>idMapper(i -> values()[i], VoidType::ordinal).cast();
 
 	@Override
 	public String getSerializedName() {

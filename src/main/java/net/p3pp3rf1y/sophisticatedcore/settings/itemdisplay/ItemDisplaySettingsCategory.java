@@ -4,8 +4,7 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.fml.util.thread.SidedThreadGroups;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.renderdata.DisplaySide;
 import net.p3pp3rf1y.sophisticatedcore.renderdata.RenderData;
@@ -14,6 +13,7 @@ import net.p3pp3rf1y.sophisticatedcore.settings.ISettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.settings.ISlotColorCategory;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.util.MathHelper;
+import net.p3pp3rf1y.sophisticatedcore.util.ServerAccess;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -170,7 +170,7 @@ public class ItemDisplaySettingsCategory implements ISettingsCategory<ItemDispla
 	}
 
 	private static float calculateSlotFillRatio(ItemStack stack, InventoryHandler inventoryHandler, int slotIndex) {
-		return stack.isEmpty() ? 0 : (float) stack.getCount() / inventoryHandler.getCapacityAsInt(slotIndex, ItemResource.of(stack));
+		return stack.isEmpty() ? 0 : (float) stack.getCount() / inventoryHandler.getCapacityAsLong(slotIndex, ItemVariant.of(stack));
 	}
 
 	private Optional<ItemStack> getSlotItemCopy(int slotIndex) {
@@ -276,7 +276,7 @@ public class ItemDisplaySettingsCategory implements ISettingsCategory<ItemDispla
 	}
 
 	public void itemChanged(int changedSlotIndex) {
-		if (Thread.currentThread().getThreadGroup() != SidedThreadGroups.SERVER || !data.slotIndexes().contains(changedSlotIndex)) {
+		if (!ServerAccess.isServerThread() || !data.slotIndexes().contains(changedSlotIndex)) {
 			return;
 		}
 
@@ -289,7 +289,7 @@ public class ItemDisplaySettingsCategory implements ISettingsCategory<ItemDispla
 	}
 
 	public void itemsChanged() {
-		if (Thread.currentThread().getThreadGroup() != SidedThreadGroups.SERVER) {
+		if (!ServerAccess.isServerThread()) {
 			return;
 		}
 

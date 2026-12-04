@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.inventory.Slot;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.SlotPositionHelper;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.UpgradeSettingsTab;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ButtonDefinition;
@@ -138,8 +139,8 @@ public class AlchemyUpgradeTab extends UpgradeSettingsTab<AlchemyUpgradeContaine
 	protected void moveSlotsToTab() {
 		int slotIndex = 0;
 		for (Slot slot : getContainer().getSlots()) {
-			slot.x = x - screen.getGuiLeft() + 4 + (slotIndex % 2) * (18 + 18);
-			slot.y = y - screen.getGuiTop() + TOP_POS + buttonYOffset + 1 + (slotIndex / 2) * 20;
+			SlotPositionHelper.setX(slot, x - screen.getGuiLeft() + 4 + (slotIndex % 2) * (18 + 18));
+			SlotPositionHelper.setY(slot, y - screen.getGuiTop() + TOP_POS + buttonYOffset + 1 + (slotIndex / 2) * 20);
 			slotIndex++;
 		}
 	}

@@ -26,7 +26,7 @@ public final class LinkedStorageService {
 		EnderLinkerStackState linkerState = LinkedStorageStackLifecycle.classifyLinker(linker);
 		LinkedStorageEndpointStackState endpointState = LinkedStorageStackLifecycle.classifyEndpoint(endpoint);
 		return linkWithResult(level, playerId, linker, endpoint, endpointState == LinkedStorageEndpointStackState.UNLINKED,
-				endpoint.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT), LinkedStorageEndpointAdapters.find(endpoint).orElse(null), linkerState);
+				endpoint.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get()), LinkedStorageEndpointAdapters.find(endpoint).orElse(null), linkerState);
 	}
 
 	public static LinkResult linkWithResult(ServerLevel level, @Nullable UUID playerId, ItemStack linker, ILinkedStorageBlockEndpoint endpoint) {
@@ -92,9 +92,9 @@ public final class LinkedStorageService {
 
 	private static Optional<UUID> getLinkerTargetGroup(ServerLevel level, ItemStack linker) {
 		if (LinkedStorageStackLifecycle.classifyLinker(linker) == EnderLinkerStackState.TARGET) {
-			return Optional.of(linker.get(ModCoreDataComponents.ENDER_LINKER_TARGET).groupId());
+			return Optional.of(linker.get(ModCoreDataComponents.ENDER_LINKER_TARGET.get()).groupId());
 		}
-		EnderLinkPendingCraftData pendingCraft = linker.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
+		EnderLinkPendingCraftData pendingCraft = linker.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
 		if (pendingCraft == null || !pendingCraft.resolvesToLinkerTarget() || pendingCraft.claimId() == null) {
 			return Optional.empty();
 		}
@@ -104,7 +104,7 @@ public final class LinkedStorageService {
 	}
 
 	private static LinkResult bindLinkerToEndpoint(ServerLevel level, ItemStack linker, LinkedStorageEndpointData endpointData) {
-		linker.set(ModCoreDataComponents.ENDER_LINKER_TARGET, createTarget(LinkedStorageGroupsSavedData.get(level).manager(), endpointData.groupId()));
+		linker.set(ModCoreDataComponents.ENDER_LINKER_TARGET.get(), createTarget(LinkedStorageGroupsSavedData.get(level).manager(), endpointData.groupId()));
 		return LinkResult.SUCCESS;
 	}
 
@@ -112,7 +112,7 @@ public final class LinkedStorageService {
 		if (LinkedStorageStackLifecycle.classifyEndpoint(endpoint) != LinkedStorageEndpointStackState.ENDPOINT) {
 			return Optional.empty();
 		}
-		LinkedStorageEndpointData sourceEndpoint = endpoint.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
+		LinkedStorageEndpointData sourceEndpoint = endpoint.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get());
 		ILinkedStorageItemEndpointAdapter adapter = LinkedStorageEndpointAdapters.find(endpoint).orElseThrow();
 		LinkedStorageGroupManager manager = LinkedStorageGroupsSavedData.get(level).manager();
 
@@ -133,12 +133,12 @@ public final class LinkedStorageService {
 		manager.setSortBy(groupId, adapter.getSortBy(level, endpoint));
 		adapter.bindEndpoint(level, endpoint, new LinkedStorageEndpointData(groupId, endpointId));
 		adapter.onEndpointLinked(level, endpoint);
-		linker.set(ModCoreDataComponents.ENDER_LINKER_TARGET, createTarget(manager, groupId));
+		linker.set(ModCoreDataComponents.ENDER_LINKER_TARGET.get(), createTarget(manager, groupId));
 		return LinkResult.SUCCESS;
 	}
 
 	private static <E> LinkResult addEndpoint(ServerLevel level, ItemStack linker, E endpoint, ILinkedStorageEndpointAdapter<E> adapter) {
-		EnderLinkerTargetData target = linker.get(ModCoreDataComponents.ENDER_LINKER_TARGET);
+		EnderLinkerTargetData target = linker.get(ModCoreDataComponents.ENDER_LINKER_TARGET.get());
 		LinkedStorageGroupManager manager = LinkedStorageGroupsSavedData.get(level).manager();
 		LinkedStorageHostDescriptor hostDescriptor = manager.getHostDescriptor(target.groupId()).orElseThrow();
 		LinkResult addEndpointResult = getAddEndpointResult(level, endpoint, adapter, target.groupId(), manager, hostDescriptor);

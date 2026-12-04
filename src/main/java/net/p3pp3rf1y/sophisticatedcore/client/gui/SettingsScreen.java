@@ -497,4 +497,16 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 			return false;
 		}).orElse(false);
 	}
+
+	public int getGuiLeft() {
+		return leftPos;
+	}
+
+	public int getGuiTop() {
+		return topPos;
+	}
+
+	public @Nullable Slot getSlotUnderMouse() {
+		return hoveredSlot;
+	}
 }

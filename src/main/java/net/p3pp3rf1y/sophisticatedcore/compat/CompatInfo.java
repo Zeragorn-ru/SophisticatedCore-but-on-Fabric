@@ -1,17 +1,21 @@
 package net.p3pp3rf1y.sophisticatedcore.compat;
 
-import net.neoforged.fml.ModList;
-import org.apache.maven.artifact.versioning.VersionRange;
+import net.fabricmc.loader.api.FabricLoader;
 import org.jspecify.annotations.Nullable;
 
-public record CompatInfo(String modId, @Nullable VersionRange supportedVersionRange) {
+import java.util.function.Predicate;
+
+/**
+ * @param supportedVersion optional check of the loaded mod's version string, null means any version
+ */
+public record CompatInfo(String modId, @Nullable Predicate<String> supportedVersion) {
 	public CompatInfo(String modId) {
 		this(modId, null);
 	}
 
 	public boolean isLoaded() {
-		return ModList.get().getModContainerById(modId())
-				.map(container -> supportedVersionRange() == null || supportedVersionRange().containsVersion(container.getModInfo().getVersion()))
+		return FabricLoader.getInstance().getModContainer(modId())
+				.map(container -> supportedVersion() == null || supportedVersion().test(container.getMetadata().getVersion().getFriendlyString()))
 				.orElse(false);
 	}
 }

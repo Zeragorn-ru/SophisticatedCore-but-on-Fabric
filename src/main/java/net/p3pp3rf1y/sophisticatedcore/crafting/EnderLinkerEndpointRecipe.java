@@ -63,7 +63,7 @@ public class EnderLinkerEndpointRecipe extends CustomRecipe {
 		return getInputs(input.size(), input::getItem).map(inputs -> {
 			ItemStack result = inputs.plan().returnsLinker() ? inputs.linker().copyWithCount(1) : inputs.endpoint().copyWithCount(1);
 			LinkedStorageStackLifecycle.clear(result);
-			result.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT, new EnderLinkPendingCraftData(inputs.plan(), null));
+			result.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get(), new EnderLinkPendingCraftData(inputs.plan(), null));
 			return result;
 		}).orElse(ItemStack.EMPTY);
 	}
@@ -82,7 +82,7 @@ public class EnderLinkerEndpointRecipe extends CustomRecipe {
 	}
 
 	public static void issueCraftClaim(Player player, ItemStack result) {
-		EnderLinkPendingCraftData pendingCraft = result.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
+		EnderLinkPendingCraftData pendingCraft = result.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
 		if (pendingCraft == null) {
 			return;
 		}
@@ -96,11 +96,11 @@ public class EnderLinkerEndpointRecipe extends CustomRecipe {
 		UUID latestClaimId = LATEST_IN_FLIGHT_CLAIMS.getOrDefault(playerId, Map.of()).get(plan);
 		InFlightClaim latestClaim = latestClaimId == null ? null : IN_FLIGHT_CLAIMS.get(latestClaimId);
 		if (latestClaim != null && latestClaim.playerId().equals(playerId) && latestClaim.plan() == plan) {
-			result.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT, new EnderLinkPendingCraftData(pendingCraft.plan(), latestClaimId));
+			result.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get(), new EnderLinkPendingCraftData(pendingCraft.plan(), latestClaimId));
 			return;
 		}
 		UUID claimId = UUID.randomUUID();
-		result.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT, new EnderLinkPendingCraftData(pendingCraft.plan(), claimId));
+		result.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get(), new EnderLinkPendingCraftData(pendingCraft.plan(), claimId));
 		IN_FLIGHT_CLAIMS.put(claimId, new InFlightClaim(claimId, playerId, plan));
 		LATEST_IN_FLIGHT_CLAIMS.computeIfAbsent(playerId, ignored -> new HashMap<>()).put(plan, claimId);
 	}
@@ -136,7 +136,7 @@ public class EnderLinkerEndpointRecipe extends CustomRecipe {
 
 	public static boolean completeCraft(ServerLevel level, Player player, Container inventory, ItemStack result) {
 		Optional<Inputs> liveInputs = getInputs(inventory.getContainerSize(), inventory::getItem);
-		EnderLinkPendingCraftData pendingCraft = result.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
+		EnderLinkPendingCraftData pendingCraft = result.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
 		EnderLinkPendingCraftPlan plan = pendingCraft == null ? liveInputs.map(Inputs::plan).orElse(null) : pendingCraft.plan();
 		if (plan == null) {
 			return false;
@@ -154,9 +154,9 @@ public class EnderLinkerEndpointRecipe extends CustomRecipe {
 			if (!LinkedStorageService.link(level, player.getUUID(), inputs.linker().copyWithCount(1), inputs.endpoint())) {
 				return false;
 			}
-			endpointData = inputs.endpoint().get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
+			endpointData = inputs.endpoint().get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get());
 		} else if (plan == EnderLinkPendingCraftPlan.BIND_EXISTING_ENDPOINT) {
-			endpointData = inputs.endpoint().get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
+			endpointData = inputs.endpoint().get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get());
 		} else {
 			if (LinkedStorageStackLifecycle.classifyLinker(inputs.linker()) == EnderLinkerStackState.PENDING_CRAFT
 					&& !finalizePendingCraftLinker(level, inputs.linker())) {
@@ -166,7 +166,7 @@ public class EnderLinkerEndpointRecipe extends CustomRecipe {
 			if (!LinkedStorageService.link(level, inputs.linker().copyWithCount(1), endpoint)) {
 				return false;
 			}
-			endpointData = endpoint.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
+			endpointData = endpoint.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get());
 		}
 		LinkedStorageGroupsSavedData.get(level).manager()
 				.activatePendingCraftClaim(new ActivePendingCraftClaim(claim.claimId(), endpointData.groupId(), endpointData.endpointId(), inputs.plan()));
@@ -192,7 +192,7 @@ public class EnderLinkerEndpointRecipe extends CustomRecipe {
 	}
 
 	public static boolean finalizePendingCraftLinker(ServerLevel level, ItemStack linker) {
-		EnderLinkPendingCraftData pendingCraft = linker.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
+		EnderLinkPendingCraftData pendingCraft = linker.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
 		if (pendingCraft == null || !pendingCraft.resolvesToLinkerTarget() || pendingCraft.claimId() == null) {
 			return false;
 		}
@@ -202,20 +202,20 @@ public class EnderLinkerEndpointRecipe extends CustomRecipe {
 		if (claim.isEmpty()) {
 			return false;
 		}
-		linker.remove(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
-		linker.set(ModCoreDataComponents.ENDER_LINKER_TARGET, createTarget(manager, claim.get().groupId()));
+		linker.remove(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
+		linker.set(ModCoreDataComponents.ENDER_LINKER_TARGET.get(), createTarget(manager, claim.get().groupId()));
 		manager.consumeActivePendingCraftClaim(claim.get().claimId());
 		return true;
 	}
 
 	public static boolean finalizePendingCraftResult(ServerLevel level, ItemStack result) {
-		EnderLinkPendingCraftData pendingCraft = result.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
+		EnderLinkPendingCraftData pendingCraft = result.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
 		return pendingCraft != null
 				&& (pendingCraft.resolvesToLinkerTarget() ? finalizePendingCraftLinker(level, result) : finalizePendingCraftEndpoint(level, result));
 	}
 
 	private static boolean finalizePendingCraftEndpoint(ServerLevel level, ItemStack endpoint) {
-		EnderLinkPendingCraftData pendingCraft = endpoint.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
+		EnderLinkPendingCraftData pendingCraft = endpoint.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
 		if (pendingCraft == null || pendingCraft.claimId() == null) {
 			return false;
 		}
@@ -227,7 +227,7 @@ public class EnderLinkerEndpointRecipe extends CustomRecipe {
 				|| manager.getHostDescriptor(claim.get().groupId()).filter(descriptor -> adapter.get().acceptsHostFactory(descriptor.factoryId())).isEmpty()) {
 			return false;
 		}
-		endpoint.remove(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
+		endpoint.remove(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
 		adapter.get().bindEndpoint(level, endpoint, new LinkedStorageEndpointData(claim.get().groupId(), claim.get().endpointId()));
 		manager.consumeActivePendingCraftClaim(claim.get().claimId());
 		return true;
@@ -235,7 +235,7 @@ public class EnderLinkerEndpointRecipe extends CustomRecipe {
 
 	public static void finalizeTransferredCraftResult(ServerLevel level, ItemStack transferredStack, InventoryHandler storageInventory,
 			Inventory playerInventory) {
-		EnderLinkPendingCraftData pendingCraft = transferredStack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
+		EnderLinkPendingCraftData pendingCraft = transferredStack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
 		if (pendingCraft == null || pendingCraft.claimId() == null) {
 			return;
 		}
@@ -249,7 +249,7 @@ public class EnderLinkerEndpointRecipe extends CustomRecipe {
 	}
 
 	public static void finalizeDeliveredCraftResult(ServerLevel level, ItemStack craftedStack, Inventory playerInventory, ItemStack carriedStack) {
-		EnderLinkPendingCraftData pendingCraft = craftedStack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
+		EnderLinkPendingCraftData pendingCraft = craftedStack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
 		if (pendingCraft == null || pendingCraft.claimId() == null) {
 			return;
 		}
@@ -260,7 +260,7 @@ public class EnderLinkerEndpointRecipe extends CustomRecipe {
 			result = isUnclaimedDeliveredResult(craftedStack, carriedStack) ? carriedStack : findUnclaimedDeliveredResult(craftedStack, playerInventory);
 		}
 		if (!result.isEmpty()) {
-			result.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT, pendingCraft);
+			result.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get(), pendingCraft);
 			finalizePendingCraftResult(level, result);
 		}
 	}
@@ -273,7 +273,7 @@ public class EnderLinkerEndpointRecipe extends CustomRecipe {
 	private static ItemStack findTransferredCraftResult(UUID claimId, int inventorySize, IntFunction<ItemStack> getItem) {
 		for (int slot = 0; slot < inventorySize; slot++) {
 			ItemStack stack = getItem.apply(slot);
-			EnderLinkPendingCraftData pendingCraft = stack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
+			EnderLinkPendingCraftData pendingCraft = stack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
 			if (pendingCraft != null && claimId.equals(pendingCraft.claimId())) {
 				return stack;
 			}
@@ -282,7 +282,7 @@ public class EnderLinkerEndpointRecipe extends CustomRecipe {
 	}
 
 	private static boolean hasClaim(UUID claimId, ItemStack stack) {
-		EnderLinkPendingCraftData pendingCraft = stack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
+		EnderLinkPendingCraftData pendingCraft = stack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
 		return pendingCraft != null && claimId.equals(pendingCraft.claimId());
 	}
 
@@ -297,8 +297,8 @@ public class EnderLinkerEndpointRecipe extends CustomRecipe {
 	}
 
 	private static boolean isUnclaimedDeliveredResult(ItemStack craftedStack, ItemStack stack) {
-		EnderLinkPendingCraftData craftedPending = craftedStack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
-		EnderLinkPendingCraftData stackPending = stack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
+		EnderLinkPendingCraftData craftedPending = craftedStack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
+		EnderLinkPendingCraftData stackPending = stack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
 		return craftedPending != null && stack.is(craftedStack.getItem()) && stackPending != null && stackPending.claimId() == null
 				&& stackPending.plan() == craftedPending.plan();
 	}
@@ -392,7 +392,7 @@ public class EnderLinkerEndpointRecipe extends CustomRecipe {
 	}
 
 	private static boolean isPendingLinker(ItemStack stack) {
-		EnderLinkPendingCraftData pendingCraft = stack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
+		EnderLinkPendingCraftData pendingCraft = stack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
 		return LinkedStorageStackLifecycle.classifyLinker(stack) == EnderLinkerStackState.PENDING_CRAFT && pendingCraft.resolvesToLinkerTarget();
 	}
 

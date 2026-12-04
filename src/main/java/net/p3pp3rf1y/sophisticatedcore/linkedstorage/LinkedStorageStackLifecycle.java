@@ -10,8 +10,8 @@ public final class LinkedStorageStackLifecycle {
 	}
 
 	public static EnderLinkerStackState classifyLinker(ItemStack stack) {
-		EnderLinkerTargetData linkerTarget = stack.get(ModCoreDataComponents.ENDER_LINKER_TARGET);
-		EnderLinkPendingCraftData pendingCraft = stack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
+		EnderLinkerTargetData linkerTarget = stack.get(ModCoreDataComponents.ENDER_LINKER_TARGET.get());
+		EnderLinkPendingCraftData pendingCraft = stack.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
 		if (linkerTarget != null && pendingCraft != null) {
 			throw new IllegalStateException("Ender linker cannot be both linked and pending crafting");
 		}
@@ -22,23 +22,23 @@ public final class LinkedStorageStackLifecycle {
 	}
 
 	public static LinkedStorageEndpointStackState classifyEndpoint(ItemStack stack) {
-		return stack.has(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT) ? LinkedStorageEndpointStackState.ENDPOINT : LinkedStorageEndpointStackState.UNLINKED;
+		return stack.has(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get()) ? LinkedStorageEndpointStackState.ENDPOINT : LinkedStorageEndpointStackState.UNLINKED;
 	}
 
 	public static Optional<LinkedStorageEndpointRole> getEndpointRole(ItemStack stack) {
 		if (classifyEndpoint(stack) != LinkedStorageEndpointStackState.ENDPOINT) {
 			return Optional.empty();
 		}
-		return Optional.of(Boolean.TRUE.equals(stack.get(ModCoreDataComponents.LINKED_STORAGE_PRIMARY_ENDPOINT))
+		return Optional.of(Boolean.TRUE.equals(stack.get(ModCoreDataComponents.LINKED_STORAGE_PRIMARY_ENDPOINT.get()))
 				? LinkedStorageEndpointRole.PRIMARY
 				: LinkedStorageEndpointRole.SECONDARY);
 	}
 
 	public static void clear(ItemStack stack) {
-		stack.remove(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
-		stack.remove(ModCoreDataComponents.LINKED_STORAGE_PRIMARY_ENDPOINT);
-		stack.remove(ModCoreDataComponents.LINKED_STORAGE_RENDER_REVISION);
-		stack.remove(ModCoreDataComponents.ENDER_LINKER_TARGET);
-		stack.remove(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
+		stack.remove(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get());
+		stack.remove(ModCoreDataComponents.LINKED_STORAGE_PRIMARY_ENDPOINT.get());
+		stack.remove(ModCoreDataComponents.LINKED_STORAGE_RENDER_REVISION.get());
+		stack.remove(ModCoreDataComponents.ENDER_LINKER_TARGET.get());
+		stack.remove(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
 	}
 }

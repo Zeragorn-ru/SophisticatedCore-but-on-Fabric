@@ -10,9 +10,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.storage.SavedDataStorage;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.network.SyncRecentCraftedResultsPayload;
 import net.p3pp3rf1y.sophisticatedcore.util.CodecHelper;
@@ -33,14 +34,15 @@ public class RecentCraftedResultStorage extends SavedData {
 	private static final Codec<Map<Identifier, Map<Identifier, List<Identifier>>>> SCOPES_CODEC = Codec
 			.unboundedMap(Identifier.CODEC, Codec.unboundedMap(Identifier.CODEC, RECENT_RESULTS_CODEC).xmap(CodecHelper::toMutable, Function.identity()))
 			.xmap(CodecHelper::toMutable, Function.identity());
+	private static final Codec<RecentCraftedResultStorage> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+			Codec.unboundedMap(Codec.STRING.xmap(UUID::fromString, UUID::toString), SCOPES_CODEC)
+					.xmap(CodecHelper::toMutable, Function.identity()).fieldOf("playerRecentResults")
+					.forGetter((RecentCraftedResultStorage storage) -> storage.playerRecentResults))
+			.apply(instance, RecentCraftedResultStorage::new));
+	// TODO(port): pick the DataFixTypes used for upgrade data migrations
 	private static final SavedDataType<RecentCraftedResultStorage> TYPE = new SavedDataType<>(
-			Identifier.fromNamespaceAndPath(SophisticatedCore.MOD_ID, "recent_crafted_results"), RecentCraftedResultStorage::new,
-			RecordCodecBuilder
-					.create(builder -> builder
-							.group(Codec.unboundedMap(Codec.STRING.xmap(UUID::fromString, UUID::toString), SCOPES_CODEC)
-									.xmap(CodecHelper::toMutable, Function.identity()).fieldOf("playerRecentResults")
-									.forGetter((RecentCraftedResultStorage storage) -> storage.playerRecentResults))
-							.apply(builder, RecentCraftedResultStorage::new)));
+			Identifier.fromNamespaceAndPath(SophisticatedCore.MOD_ID, "recent_crafted_results"), RecentCraftedResultStorage::new, CODEC,
+			DataFixTypes.LEVEL);
 
 	private final Map<UUID, Map<Identifier, Map<Identifier, List<Identifier>>>> playerRecentResults;
 	private static Map<Identifier, Map<Identifier, List<Identifier>>> clientRecentResults = new HashMap<>();
@@ -70,7 +72,7 @@ public class RecentCraftedResultStorage extends SavedData {
 
 	public static void syncToPlayer(ServerPlayer player) {
 		RecentCraftedResultStorage storage = get((ServerLevel) player.level());
-		PacketDistributor.sendToPlayer(player, new SyncRecentCraftedResultsPayload(storage.serializePlayerResults(player)));
+		ServerPlayNetworking.send(player, new SyncRecentCraftedResultsPayload(storage.serializePlayerResults(player)));
 	}
 
 	public CompoundTag serializePlayerResults(Player player) {

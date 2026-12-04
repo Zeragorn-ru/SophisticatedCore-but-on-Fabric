@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
@@ -11,13 +12,16 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.JukeboxSong;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.Tags;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
 import net.p3pp3rf1y.sophisticatedcore.api.IDiscHandler;
 
 import java.util.*;
 import java.util.function.Supplier;
 
 public class VanillaDiscHandler implements IDiscHandler<Holder<JukeboxSong>> {
+	// NeoForge's Tags.Items.MUSIC_DISCS, the common music discs tag.
+	private static final TagKey<Item> MUSIC_DISCS_TAG = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "music_discs"));
 
 	private static List<Item> musicDiscs = null;
 
@@ -69,12 +73,12 @@ public class VanillaDiscHandler implements IDiscHandler<Holder<JukeboxSong>> {
 
 	private List<Item> getMusicDiscs() {
 		if (musicDiscs == null) {
-			BuiltInRegistries.ITEM.get(Tags.Items.MUSIC_DISCS).ifPresentOrElse(records -> {
+			BuiltInRegistries.ITEM.get(MUSIC_DISCS_TAG).ifPresentOrElse(records -> {
 				Set<String> blockedDiscs = new HashSet<>(discBlockListGetter.get());
 				musicDiscs = new ArrayList<>();
 				records.forEach(musicDisc -> {
 					// noinspection ConstantConditions - by this point the disc has registry name
-					if (!blockedDiscs.contains(musicDisc.getKey().identifier().toString())) {
+					if (!blockedDiscs.contains(musicDisc.getRegisteredName())) {
 						musicDiscs.add(musicDisc.value());
 					}
 				});

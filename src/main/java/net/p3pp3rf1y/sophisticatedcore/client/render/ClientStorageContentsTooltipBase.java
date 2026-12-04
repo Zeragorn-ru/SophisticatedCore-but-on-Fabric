@@ -9,7 +9,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.*;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IUpgradeWrapper;
@@ -177,15 +176,8 @@ public abstract class ClientStorageContentsTooltipBase implements ClientTooltipC
 	}
 
 	private void addFluidTooltip(IStorageWrapper wrapper) {
+		// TODO(port): fluid tooltip needs the fluid handler ported to Fabric Storage<FluidVariant> (NeoForge FluidResource/ResourceHandler used before)
 		wrapper.getFluidHandler().ifPresent(fluidHandler -> {
-			for (int tank = 0; tank < fluidHandler.size(); tank++) {
-				FluidResource fluid = fluidHandler.getResource(tank);
-				if (fluid.isEmpty()) {
-					tooltipLines.add(Component.translatable(getEmptyFluidTooltipTranslation()).withStyle(ChatFormatting.BLUE));
-				} else {
-					tooltipLines.add(FluidTooltipHelper.getFluidTooltip(fluid.toStack(fluidHandler.getAmountAsInt(tank)), getFluidTooltipTranslation()));
-				}
-			}
 		});
 	}
 

@@ -1,5 +1,14 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.tank;
 
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.StoragePreconditions;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
+import net.fabricmc.fabric.api.transfer.v1.transaction.base.SnapshotParticipant;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
@@ -7,17 +16,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.TransferPreconditions;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
-import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.renderdata.RenderData;
@@ -42,36 +40,36 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 	private Consumer<RenderData.TankRenderData> updateTankRenderDataCallback;
 	private final TankComponentItemHandler inventory;
 	private final TankContainerHandler containers;
-	private FluidStack contents;
+	private ResourceAmount<FluidVariant> contents;
 	private long cooldownTime = 0;
 	private final Journal journal = new Journal();
 
 	protected TankUpgradeWrapper(IStorageWrapper storageWrapper, ItemStack upgrade, Consumer<ItemStack> upgradeSaveHandler) {
 		super(storageWrapper, upgrade, upgradeSaveHandler);
-		contents = getContents(upgrade).copy();
+		contents = getContents(upgrade);
 		if (upgrade.has(DataComponents.CONTAINER)) {
-			upgrade.set(ModCoreDataComponents.LENIENT_CONTAINER, upgrade.get(DataComponents.CONTAINER));
+			upgrade.set(ModCoreDataComponents.LENIENT_CONTAINER.get(), upgrade.get(DataComponents.CONTAINER));
 		}
 		upgrade.remove(DataComponents.CONTAINER);
 		inventory = new TankComponentItemHandler(upgrade);
 		containers = new TankContainerHandler(inventory) {
 			@Override
-			public FluidStack getContents() {
+			public ResourceAmount<FluidVariant> getContents() {
 				return TankUpgradeWrapper.this.getContents();
 			}
 
 			@Override
-			public int getTankCapacity() {
+			public long getTankCapacity() {
 				return TankUpgradeWrapper.this.getCapacity();
 			}
 
 			@Override
-			public int insert(FluidResource resource, int amount, TransactionContext tx, boolean ignoreInOutLimit) {
+			public long insert(FluidVariant resource, long amount, TransactionContext tx, boolean ignoreInOutLimit) {
 				return TankUpgradeWrapper.this.insert(resource, amount, tx, ignoreInOutLimit);
 			}
 
 			@Override
-			public int extract(FluidResource resource, int amount, TransactionContext tx, boolean ignoreInOutLimit) {
+			public long extract(FluidVariant resource, long amount, TransactionContext tx, boolean ignoreInOutLimit) {
 				return TankUpgradeWrapper.this.extract(resource, amount, tx, ignoreInOutLimit);
 			}
 
@@ -91,10 +89,11 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 			}
 		};
 		inventory.migrateLegacyContents();
+		journal.lastPersisted = journal.createSnapshot();
 	}
 
-	public static SimpleFluidContent getContents(ItemStack upgrade) {
-		return upgrade.getOrDefault(ModCoreDataComponents.FLUID_CONTENTS, SimpleFluidContent.EMPTY);
+	public static ResourceAmount<FluidVariant> getContents(ItemStack upgrade) {
+		return upgrade.getOrDefault(ModCoreDataComponents.FLUID_CONTENTS.get(), new ResourceAmount<>(FluidVariant.blank(), 0));
 	}
 
 	@Override
@@ -104,23 +103,23 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 
 	@Override
 	public void forceUpdateTankRenderData() {
-		updateTankRenderDataCallback.accept(new RenderData.TankRenderData(contents.copy(),
-				contents.isEmpty() ? 0 : (float) Math.round((float) contents.getAmount() / getCapacity() * 10) / 10));
+		updateTankRenderDataCallback.accept(new RenderData.TankRenderData(contents,
+				contents.resource().isBlank() ? 0 : (float) Math.round((float) contents.amount() / getCapacity() * 10) / 10));
 	}
 
-	public FluidStack getContents() {
+	public ResourceAmount<FluidVariant> getContents() {
 		return contents;
 	}
 
-	public FluidResource getResource() {
-		return FluidResource.of(contents);
+	public FluidVariant getResource() {
+		return contents.resource();
 	}
 
-	public int getAmount() {
-		return contents.getAmount();
+	public long getAmount() {
+		return contents.amount();
 	}
 
-	public int getCapacity() {
+	public long getCapacity() {
 		return upgradeItem.getTankCapacity(storageWrapper);
 	}
 
@@ -132,48 +131,48 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 		return containers;
 	}
 
-	private int getMaxInOut() {
-		return (int) Math.max(FluidType.BUCKET_VOLUME, upgradeItem.getTankUpgradeConfig().maxInputOutput.get() * storageWrapper.getNumberOfSlotRows()
-				* upgradeItem.getAdjustedStackMultiplier(storageWrapper));
+	private long getMaxInOut() {
+		return (long) Math.max(FluidConstants.BUCKET, upgradeItem.getTankUpgradeConfig().maxInputOutput.get() * TankContainerHandler.MILLIBUCKET
+				* storageWrapper.getNumberOfSlotRows() * upgradeItem.getAdjustedStackMultiplier(storageWrapper));
 	}
 
-	public int insert(FluidResource resource, int amount, TransactionContext tx, boolean ignoreInOutLimit) {
-		int capacity = getCapacity();
+	public long insert(FluidVariant resource, long amount, TransactionContext tx, boolean ignoreInOutLimit) {
+		long capacity = getCapacity();
 
-		if (contents.getAmount() >= capacity || (!contents.isEmpty() && !resource.matches(contents))) {
+		if (contents.amount() >= capacity || (!contents.resource().isBlank() && !resource.equals(contents.resource()))) {
 			return 0;
 		}
 
-		int toFill = Math.min(capacity - contents.getAmount(), amount);
+		long toFill = Math.min(capacity - contents.amount(), amount);
 		if (!ignoreInOutLimit) {
 			toFill = Math.min(getMaxInOut(), toFill);
 		}
 
 		journal.updateSnapshots(tx);
-		if (contents.isEmpty()) {
-			contents = resource.toStack(toFill);
+		if (contents.resource().isBlank()) {
+			contents = new ResourceAmount<>(resource, toFill);
 		} else {
-			contents.setAmount(contents.getAmount() + toFill);
+			contents = new ResourceAmount<>(contents.resource(), contents.amount() + toFill);
 		}
 
 		return toFill;
 	}
 
-	public int extract(FluidResource resource, int maxDrain, TransactionContext tx, boolean ignoreInOutLimit) {
-		if (contents.isEmpty() || !resource.matches(contents)) {
+	public long extract(FluidVariant resource, long maxDrain, TransactionContext tx, boolean ignoreInOutLimit) {
+		if (contents.resource().isBlank() || !resource.equals(contents.resource())) {
 			return 0;
 		}
 
-		int toDrain = Math.min(maxDrain, contents.getAmount());
+		long toDrain = Math.min(maxDrain, contents.amount());
 		if (!ignoreInOutLimit) {
 			toDrain = Math.min(getMaxInOut(), toDrain);
 		}
 
 		journal.updateSnapshots(tx);
-		if (toDrain == contents.getAmount()) {
-			contents = FluidStack.EMPTY;
+		if (toDrain == contents.amount()) {
+			contents = new ResourceAmount<>(FluidVariant.blank(), 0);
 		} else {
-			contents.setAmount(contents.getAmount() - toDrain);
+			contents = new ResourceAmount<>(contents.resource(), contents.amount() - toDrain);
 		}
 
 		return toDrain;
@@ -190,17 +189,17 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 		containers.interactWithCursorStack(cursorStack, updateContainerStack);
 	}
 
-	public int fillHandler(ResourceHandler<FluidResource> fluidHandler, TransactionContext tx) {
+	public long fillHandler(Storage<FluidVariant> fluidHandler, TransactionContext tx) {
 		return containers.fillHandler(fluidHandler, tx);
 	}
 
-	public int drainHandler(ResourceHandler<FluidResource> fluidHandler, TransactionContext tx) {
+	public long drainHandler(Storage<FluidVariant> fluidHandler, TransactionContext tx) {
 		return containers.drainHandler(fluidHandler, tx);
 	}
 
 	@Override
 	public int getMinimumMultiplierRequired() {
-		return (int) Math.ceil((float) contents.getAmount() / upgradeItem.getBaseCapacity(storageWrapper));
+		return (int) Math.ceil((float) contents.amount() / upgradeItem.getBaseCapacity(storageWrapper));
 	}
 
 	@Override
@@ -208,35 +207,41 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 		return false;
 	}
 
-	private record TankSnapshot(FluidStack fluid, ItemContainerContents items) {
+	private record TankSnapshot(ResourceAmount<FluidVariant> fluid, ItemContainerContents items) {
 	}
 
-	public class Journal extends SnapshotJournal<TankSnapshot> {
+	public class Journal extends SnapshotParticipant<TankSnapshot> {
+		/**
+		 * Contents as they were last written to the upgrade data component. Compared on final commit to decide what to persist.
+		 */
+		private TankSnapshot lastPersisted;
+
 		@Override
 		protected TankSnapshot createSnapshot() {
-			return new TankSnapshot(contents.copy(), inventory.getComponentContents());
+			return new TankSnapshot(contents, inventory.getComponentContents());
 		}
 
 		@Override
-		protected void revertToSnapshot(TankSnapshot snapshot) {
+		protected void readSnapshot(TankSnapshot snapshot) {
 			contents = snapshot.fluid();
 			inventory.setComponentContents(snapshot.items());
 		}
 
 		@Override
-		protected void onRootCommit(TankSnapshot originalState) {
-			persistChanges(originalState);
+		protected void onFinalCommit() {
+			persistChanges(lastPersisted);
+			lastPersisted = createSnapshot();
 		}
 
 		private void persistChanges(TankSnapshot originalState) {
-			boolean fluidChanged = !FluidStack.matches(originalState.fluid(), contents);
+			boolean fluidChanged = !Objects.equals(originalState.fluid(), contents);
 			ItemContainerContents currentItemContents = inventory.getComponentContents();
 			boolean itemsChanged = !originalState.items().equals(currentItemContents);
 			if (itemsChanged) {
-				upgrade.set(ModCoreDataComponents.LENIENT_CONTAINER, currentItemContents);
+				upgrade.set(ModCoreDataComponents.LENIENT_CONTAINER.get(), currentItemContents);
 			}
 			if (fluidChanged) {
-				upgrade.set(ModCoreDataComponents.FLUID_CONTENTS, SimpleFluidContent.copyOf(contents));
+				upgrade.set(ModCoreDataComponents.FLUID_CONTENTS.get(), contents);
 			}
 			if (itemsChanged || fluidChanged) {
 				save();
@@ -247,12 +252,13 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 		}
 	}
 
-	public class TankComponentItemHandler extends ItemStacksResourceHandler {
+	public class TankComponentItemHandler {
+		private NonNullList<ItemStack> stacks;
 		private ItemContainerContents componentContents;
 
 		public TankComponentItemHandler(ItemStack upgrade) {
-			super(getInitialStacks(upgrade.getOrDefault(ModCoreDataComponents.LENIENT_CONTAINER, ItemContainerContents.EMPTY)));
-			componentContents = upgrade.getOrDefault(ModCoreDataComponents.LENIENT_CONTAINER, ItemContainerContents.EMPTY);
+			componentContents = upgrade.getOrDefault(ModCoreDataComponents.LENIENT_CONTAINER.get(), ItemContainerContents.EMPTY);
+			stacks = getInitialStacks(componentContents);
 		}
 
 		private static NonNullList<ItemStack> getInitialStacks(ItemContainerContents componentContents) {
@@ -261,18 +267,25 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 			return initialStacks;
 		}
 
-		@Override
-		public int insert(int index, ItemResource resource, int amount, TransactionContext tx) {
+		public int size() {
+			return stacks.size();
+		}
+
+		public long getCapacity(int index, ItemVariant resource) {
+			return resource.toStack().getMaxStackSize();
+		}
+
+		public long insert(int index, ItemVariant resource, long amount, TransactionContext tx) {
 			Objects.checkIndex(index, size());
-			TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
+			StoragePreconditions.notBlankNotNegative(resource, amount);
 
 			ItemStack currentStack = stacks.get(index);
 			int currentAmount = currentStack.getCount();
 			if ((currentAmount == 0 || resource.matches(currentStack)) && isValid(index, resource)) {
-				int inserted = Math.min(amount, getCapacity(index, resource) - currentAmount);
+				long inserted = Math.min(amount, getCapacity(index, resource) - currentAmount);
 				if (inserted > 0) {
 					journal.updateSnapshots(tx);
-					stacks.set(index, resource.toStack(currentAmount + inserted));
+					stacks.set(index, resource.toStack((int) (currentAmount + inserted)));
 					return inserted;
 				}
 			}
@@ -280,18 +293,17 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 			return 0;
 		}
 
-		@Override
-		public int extract(int index, ItemResource resource, int amount, TransactionContext tx) {
+		public long extract(int index, ItemVariant resource, long amount, TransactionContext tx) {
 			Objects.checkIndex(index, size());
-			TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
+			StoragePreconditions.notBlankNotNegative(resource, amount);
 
 			ItemStack currentStack = stacks.get(index);
 			if (resource.matches(currentStack)) {
 				int currentAmount = currentStack.getCount();
-				int extracted = Math.min(amount, currentAmount);
+				long extracted = Math.min(amount, currentAmount);
 				if (extracted > 0) {
 					journal.updateSnapshots(tx);
-					stacks.set(index, resource.toStack(currentAmount - extracted));
+					stacks.set(index, resource.toStack((int) (currentAmount - extracted)));
 					return extracted;
 				}
 			}
@@ -299,23 +311,17 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 			return 0;
 		}
 
-		@Override
-		public void set(int index, ItemResource resource, int amount) {
-			TransferPreconditions.checkNonNegative(amount);
-			if (resource.isEmpty() && amount > 0) {
+		public void set(int index, ItemVariant resource, long amount) {
+			StoragePreconditions.notNegative(amount);
+			if (resource.isBlank() && amount > 0) {
 				throw new IllegalArgumentException("Resource is empty but the amount is positive: " + amount);
 			}
 
-			setStackInSlot(index, resource.toStack(amount));
+			setStackInSlot(index, resource.toStack((int) amount));
 		}
 
-		@Override
-		public boolean isValid(int index, ItemResource resource) {
+		public boolean isValid(int index, ItemVariant resource) {
 			return containers.isItemValid(index, resource.toStack());
-		}
-
-		protected void onContentsChanged(int index, ItemStack previousContents) {
-			// The wrapper journal persists the detached contents after every root transaction.
 		}
 
 		public ItemStack getStackInSlot(int slot) {
@@ -323,7 +329,7 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 		}
 
 		private ItemContainerContents getComponentContents() {
-			NonNullList<ItemStack> allStacks = NonNullList.withSize(Math.max(componentContents.getSlots(), stacks.size()), ItemStack.EMPTY);
+			NonNullList<ItemStack> allStacks = NonNullList.withSize(Math.max((int) componentContents.allItemsCopyStream().count(), stacks.size()), ItemStack.EMPTY);
 			componentContents.copyInto(allStacks);
 			for (int slot = 0; slot < stacks.size(); slot++) {
 				allStacks.set(slot, stacks.get(slot));
@@ -333,16 +339,16 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 
 		private void setComponentContents(ItemContainerContents componentContents) {
 			this.componentContents = componentContents;
-			setStacks(getInitialStacks(componentContents));
+			stacks = getInitialStacks(componentContents);
 		}
 
 		private void migrateLegacyContents() {
 			for (int slot = INPUT_SLOT; slot <= OUTPUT_SLOT; slot++) {
 				ItemStack stack = getStackInSlot(slot);
 				if (!stack.isEmpty() && !containers.isItemValid(slot, stack)) {
-					try (Transaction tx = Transaction.openRoot()) {
-						int inserted = insert(slot + 2, ItemResource.of(stack), stack.getCount(), tx);
-						if (inserted > 0 && extract(slot, ItemResource.of(stack), inserted, tx) == inserted) {
+					try (Transaction tx = Transaction.openOuter()) {
+						long inserted = insert(slot + 2, ItemVariant.of(stack), stack.getCount(), tx);
+						if (inserted > 0 && extract(slot, ItemVariant.of(stack), inserted, tx) == inserted) {
 							tx.commit();
 						}
 					}
@@ -355,7 +361,7 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 				return;
 			}
 			setStackInSlotInternal(slot, stack);
-			upgrade.set(ModCoreDataComponents.LENIENT_CONTAINER, getComponentContents());
+			upgrade.set(ModCoreDataComponents.LENIENT_CONTAINER.get(), getComponentContents());
 			save();
 		}
 

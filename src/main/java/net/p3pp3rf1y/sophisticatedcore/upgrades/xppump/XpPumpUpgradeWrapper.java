@@ -13,9 +13,10 @@ import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageFluidHandler;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
@@ -23,6 +24,7 @@ import net.p3pp3rf1y.sophisticatedcore.init.ModFluids;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.ITickableUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeWrapperBase;
 import net.p3pp3rf1y.sophisticatedcore.util.InventoryHelper;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.tank.TankContainerHandler;
 import net.p3pp3rf1y.sophisticatedcore.util.ItemResourceHelper;
 import net.p3pp3rf1y.sophisticatedcore.util.XpHelper;
 import org.jspecify.annotations.Nullable;
@@ -73,24 +75,24 @@ public class XpPumpUpgradeWrapper extends UpgradeWrapperBase<XpPumpUpgradeWrappe
 		}
 
 		getRandomDamagedItemWithMending(player).ifPresent(itemInfo -> {
-			ItemResource resource = itemInfo.handler.getResource(itemInfo.slot);
-			ItemStack itemStack = resource.toStack(itemInfo.handler.getAmountAsInt(itemInfo.slot));
-			if (!itemStack.isEmpty() && itemStack.isDamaged() && itemStack.getXpRepairRatio() > 0) {
-				float xpToTryDrain = Math.min(xpPumpUpgradeConfig.maxXpPointsPerMending.get(), itemStack.getDamageValue() / itemStack.getXpRepairRatio());
+			SingleSlotStorage<ItemVariant> handlerSlot = itemInfo.handler.getSlot(itemInfo.slot);
+			ItemStack itemStack = handlerSlot.getResource().toStack((int) handlerSlot.getAmount());
+			if (!itemStack.isEmpty() && itemStack.isDamaged() && getXpRepairRatio(itemStack) > 0) {
+				float xpToTryDrain = Math.min(xpPumpUpgradeConfig.maxXpPointsPerMending.get(), itemStack.getDamageValue() / getXpRepairRatio(itemStack));
 				if (xpToTryDrain > 0) {
 					storageWrapper.getFluidHandler().ifPresent(fluidHandler -> {
-						int extracted;
-						try (Transaction tx = Transaction.openRoot()) {
-							extracted = fluidHandler.extract(ModFluids.EXPERIENCE_TAG, XpHelper.experienceToLiquid(xpToTryDrain), tx, false);
+						long extracted;
+						try (Transaction tx = Transaction.openOuter()) {
+							extracted = fluidHandler.extract(ModFluids.EXPERIENCE_TAG, experienceToDroplets(xpToTryDrain), tx, false);
 							if (extracted == 0) {
 								return;
 							}
 							tx.commit();
 						}
-						float xpDrained = XpHelper.liquidToExperience(extracted);
-						int durabilityToRepair = (int) (xpDrained * itemStack.getXpRepairRatio());
+						float xpDrained = dropletsToExperience(extracted);
+						int durabilityToRepair = (int) (xpDrained * getXpRepairRatio(itemStack));
 						itemStack.setDamageValue(itemStack.getDamageValue() - durabilityToRepair);
-						InventoryHelper.set(itemInfo.handler, itemInfo.slot, ItemResource.of(itemStack), itemStack.getCount());
+						InventoryHelper.set(itemInfo.handler, itemInfo.slot, ItemVariant.of(itemStack), itemStack.getCount());
 					});
 				}
 			}
@@ -99,15 +101,16 @@ public class XpPumpUpgradeWrapper extends UpgradeWrapperBase<XpPumpUpgradeWrappe
 
 	private Optional<DamagedItemInfo> getRandomDamagedItemWithMending(Player player) {
 		List<DamagedItemInfo> matchingItems = new ArrayList<>();
-		List<ResourceHandler<ItemResource>> equipmentHandlers = InventoryHelper.getEquipmentItemHandlersFromPlayer(player);
+		List<SlottedStorage<ItemVariant>> equipmentHandlers = InventoryHelper.getEquipmentItemHandlersFromPlayer(player);
 
-		for (ResourceHandler<ItemResource> handler : equipmentHandlers) {
-			for (int slot = 0; slot < handler.size(); slot++) {
-				ItemResource resource = handler.getResource(slot);
-				int amount = handler.getAmountAsInt(slot);
+		for (SlottedStorage<ItemVariant> handler : equipmentHandlers) {
+			for (int slot = 0; slot < handler.getSlotCount(); slot++) {
+				SingleSlotStorage<ItemVariant> handlerSlot = handler.getSlot(slot);
+				ItemVariant resource = handlerSlot.getResource();
+				long amount = handlerSlot.getAmount();
 				if (ItemResourceHelper.isDamageable(resource)) {
-					ItemStack stack = resource.toStack(amount);
-					if (stack.getItem().isDamaged(stack)) {
+					ItemStack stack = resource.toStack((int) amount);
+					if (stack.isDamaged()) {
 						ItemEnchantments enchantments = stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
 
 						for (Object2IntMap.Entry<Holder<Enchantment>> enchantmentEntry : enchantments.entrySet()) {
@@ -126,7 +129,23 @@ public class XpPumpUpgradeWrapper extends UpgradeWrapperBase<XpPumpUpgradeWrappe
 		return Util.getRandomSafe(matchingItems, player.getRandom());
 	}
 
-	private record DamagedItemInfo(ResourceHandler<ItemResource> handler, int slot) {
+	private record DamagedItemInfo(SlottedStorage<ItemVariant> handler, int slot) {
+	}
+
+	/**
+	 * Experience is stored as fluid droplets; XpHelper works in millibuckets.
+	 */
+	private static long experienceToDroplets(float xp) {
+		return (long) XpHelper.experienceToLiquid(xp) * TankContainerHandler.MILLIBUCKET;
+	}
+
+	private static float dropletsToExperience(long droplets) {
+		return XpHelper.liquidToExperience((int) (droplets / TankContainerHandler.MILLIBUCKET));
+	}
+
+	// TODO(port): NeoForge IItemExtension.getXpRepairRatio has no vanilla equivalent; keeping its default of 2.
+	private static float getXpRepairRatio(ItemStack stack) {
+		return 2F;
 	}
 
 	private void interactWithPlayer(Player player) {
@@ -152,11 +171,11 @@ public class XpPumpUpgradeWrapper extends UpgradeWrapperBase<XpPumpUpgradeWrappe
 
 	private void tryGivePlayerExperienceFromTank(Player player, IStorageFluidHandler fluidHandler, int stopAtLevel, boolean ignoreInOutLimit) {
 		int maxXpPointsToGive = XpHelper.getExperienceForLevel(stopAtLevel) - XpHelper.getPlayerTotalExperience(player);
-		try (Transaction tx = Transaction.openRoot()) {
-			int extracted = fluidHandler.extract(ModFluids.EXPERIENCE_TAG, XpHelper.experienceToLiquid(maxXpPointsToGive), tx, ignoreInOutLimit);
+		try (Transaction tx = Transaction.openOuter()) {
+			long extracted = fluidHandler.extract(ModFluids.EXPERIENCE_TAG, experienceToDroplets(maxXpPointsToGive), tx, ignoreInOutLimit);
 			if (extracted > 0) {
 				tx.commit();
-				player.giveExperiencePoints((int) XpHelper.liquidToExperience(extracted));
+				player.giveExperiencePoints((int) dropletsToExperience(extracted));
 			}
 		}
 	}
@@ -167,12 +186,12 @@ public class XpPumpUpgradeWrapper extends UpgradeWrapperBase<XpPumpUpgradeWrappe
 
 	private void tryFillTankWithPlayerExperience(Player player, IStorageFluidHandler fluidHandler, int stopAtLevel, boolean ignoreInOutLimit) {
 		int maxXpPointsToTake = XpHelper.getPlayerTotalExperience(player) - XpHelper.getExperienceForLevel(stopAtLevel);
-		try (Transaction tx = Transaction.openRoot()) {
-			int filled = fluidHandler.insert(ModFluids.EXPERIENCE_TAG, XpHelper.experienceToLiquid(maxXpPointsToTake), ModFluids.XP_STILL.get(), tx,
+		try (Transaction tx = Transaction.openOuter()) {
+			long filled = fluidHandler.insert(ModFluids.EXPERIENCE_TAG, experienceToDroplets(maxXpPointsToTake), ModFluids.XP_STILL.get(), tx,
 					ignoreInOutLimit);
 			if (filled > 0) {
 				tx.commit();
-				player.giveExperiencePoints((int) -XpHelper.liquidToExperience(filled));
+				player.giveExperiencePoints((int) -dropletsToExperience(filled));
 			}
 		}
 	}
@@ -196,47 +215,47 @@ public class XpPumpUpgradeWrapper extends UpgradeWrapperBase<XpPumpUpgradeWrappe
 	}
 
 	public AutomationDirection getDirection() {
-		return upgrade.getOrDefault(ModCoreDataComponents.AUTOMATION_DIRECTION, AutomationDirection.INPUT);
+		return upgrade.getOrDefault(ModCoreDataComponents.AUTOMATION_DIRECTION.get(), AutomationDirection.INPUT);
 	}
 
 	public void setDirection(AutomationDirection direction) {
-		upgrade.set(ModCoreDataComponents.AUTOMATION_DIRECTION, direction);
+		upgrade.set(ModCoreDataComponents.AUTOMATION_DIRECTION.get(), direction);
 		save();
 	}
 
 	public void setLevel(int level) {
-		upgrade.set(ModCoreDataComponents.LEVEL, level);
+		upgrade.set(ModCoreDataComponents.LEVEL.get(), level);
 		save();
 	}
 
 	public int getLevel() {
-		return upgrade.getOrDefault(ModCoreDataComponents.LEVEL, DEFAULT_LEVEL);
+		return upgrade.getOrDefault(ModCoreDataComponents.LEVEL.get(), DEFAULT_LEVEL);
 	}
 
 	public void setLevelsToStore(int levelsToStore) {
-		upgrade.set(ModCoreDataComponents.LEVELS_TO_STORE, levelsToStore);
+		upgrade.set(ModCoreDataComponents.LEVELS_TO_STORE.get(), levelsToStore);
 		save();
 	}
 
 	public int getLevelsToStore() {
-		return upgrade.getOrDefault(ModCoreDataComponents.LEVELS_TO_STORE, 1);
+		return upgrade.getOrDefault(ModCoreDataComponents.LEVELS_TO_STORE.get(), 1);
 	}
 
 	public void setLevelsToTake(int levelsToTake) {
-		upgrade.set(ModCoreDataComponents.LEVELS_TO_TAKE, levelsToTake);
+		upgrade.set(ModCoreDataComponents.LEVELS_TO_TAKE.get(), levelsToTake);
 		save();
 	}
 
 	public int getLevelsToTake() {
-		return upgrade.getOrDefault(ModCoreDataComponents.LEVELS_TO_TAKE, 1);
+		return upgrade.getOrDefault(ModCoreDataComponents.LEVELS_TO_TAKE.get(), 1);
 	}
 
 	public boolean shouldMendItems() {
-		return upgrade.getOrDefault(ModCoreDataComponents.MEND_ITEMS, true);
+		return upgrade.getOrDefault(ModCoreDataComponents.MEND_ITEMS.get(), true);
 	}
 
 	public void setMendItems(boolean mendItems) {
-		upgrade.set(ModCoreDataComponents.MEND_ITEMS, mendItems);
+		upgrade.set(ModCoreDataComponents.MEND_ITEMS.get(), mendItems);
 		save();
 	}
 }

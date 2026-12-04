@@ -7,7 +7,7 @@ import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.common.Tags;
+import net.fabricmc.fabric.api.tag.convention.v2.ConventionalItemTags;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -33,7 +33,7 @@ public abstract class StorageDyeRecipeBase extends CustomRecipe {
 					return false;
 				}
 				storagePresent = true;
-			} else if (slotStack.is(Tags.Items.DYES)) {
+			} else if (slotStack.is(ConventionalItemTags.DYES)) {
 				dyePresent = true;
 			} else {
 				return false;
@@ -59,7 +59,7 @@ public abstract class StorageDyeRecipeBase extends CustomRecipe {
 				}
 
 				columnStorage = Pair.of(column, slotStack);
-			} else if (slotStack.is(Tags.Items.DYES)) {
+			} else if (slotStack.is(ConventionalItemTags.DYES)) {
 				DyeColor dyeColor = DyeColor.getColor(slotStack);
 				if (dyeColor == null) {
 					return ItemStack.EMPTY;

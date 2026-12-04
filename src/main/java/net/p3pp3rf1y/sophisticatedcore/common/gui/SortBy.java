@@ -5,7 +5,6 @@ import com.mojang.serialization.Codec;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.StringRepresentable;
-import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 
 import java.util.Map;
 
@@ -13,7 +12,7 @@ public enum SortBy implements StringRepresentable {
 	NAME("name"), MOD("mod"), COUNT("count"), TAGS("tags");
 
 	public static final Codec<SortBy> CODEC = StringRepresentable.fromEnum(SortBy::values);
-	public static final StreamCodec<FriendlyByteBuf, SortBy> STREAM_CODEC = NeoForgeStreamCodecs.enumCodec(SortBy.class);
+	public static final StreamCodec<FriendlyByteBuf, SortBy> STREAM_CODEC = StreamCodec.of(FriendlyByteBuf::writeEnum, buf -> buf.readEnum(SortBy.class));
 
 	private final String name;
 

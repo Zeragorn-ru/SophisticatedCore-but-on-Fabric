@@ -1,9 +1,10 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
-import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
+import net.p3pp3rf1y.sophisticatedcore.common.gui.SlotSuppliedHandler;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerBase;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerType;
@@ -20,12 +21,14 @@ public class JukeboxUpgradeContainer extends UpgradeContainerBase<JukeboxUpgrade
 		super(player, upgradeContainerId, upgradeWrapper, type);
 		for (int slot = 0; slot < upgradeWrapper.getDiscInventory().size(); slot++) {
 			int finalSlot = slot;
-			slots.add(new ResourceHandlerSlot(upgradeWrapper.getDiscInventory(), (index, resource, amount) -> {
-				upgradeWrapper.getDiscInventory().set(index, resource, amount);
-				if (upgradeWrapper.isPlaying() && finalSlot == upgradeWrapper.getDiscSlotActive()) {
-					upgradeWrapper.stop(player);
+			slots.add(new SlotSuppliedHandler(upgradeWrapper::getDiscInventory, slot, -100, -100) {
+				@Override
+				public void set(ItemStack stack) {
+					super.set(stack);
+					if (upgradeWrapper.isPlaying() && finalSlot == upgradeWrapper.getDiscSlotActive()) {
+						upgradeWrapper.stop(player);
+					}
 				}
-			}, slot, -100, -100) {
 			});
 		}
 	}

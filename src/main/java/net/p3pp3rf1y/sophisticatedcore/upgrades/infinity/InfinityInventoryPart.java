@@ -4,12 +4,12 @@ import net.minecraft.server.permissions.PermissionCheck;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.transfer.IndexModifier;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.inventory.IInventoryPartHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.IResourceExtractor;
 import net.p3pp3rf1y.sophisticatedcore.inventory.IResourceInserter;
+import net.p3pp3rf1y.sophisticatedcore.inventory.ISlotResourceMutator;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.util.SlotRange;
 import org.jspecify.annotations.Nullable;
@@ -24,7 +24,7 @@ public abstract class InfinityInventoryPart implements IInventoryPartHandler {
 	private final InventoryHandler parent;
 	private final SlotRange slotRange;
 	private final PermissionCheck permissionCheck;
-	private final Map<Integer, ItemResource> cachedResources = new HashMap<>();
+	private final Map<Integer, ItemVariant> cachedResources = new HashMap<>();
 	private final Map<Integer, ItemStack> cachedStacks = new HashMap<>();
 
 	protected InfinityInventoryPart(InventoryHandler parent, SlotRange slotRange, PermissionCheck permissionCheck) {
@@ -52,7 +52,7 @@ public abstract class InfinityInventoryPart implements IInventoryPartHandler {
 	}
 
 	@Override
-	public boolean isValid(int slot, ItemResource resource, @Nullable Player player, BiPredicate<Integer, ItemResource> isValidSuper) {
+	public boolean isValid(int slot, ItemVariant resource, @Nullable Player player, BiPredicate<Integer, ItemVariant> isValidSuper) {
 		return player != null && permissionCheck.check(player.permissions()) && parent.getInternalStack(slot).isEmpty() && isValidSuper.test(slot, resource);
 	}
 
@@ -62,17 +62,17 @@ public abstract class InfinityInventoryPart implements IInventoryPartHandler {
 	}
 
 	@Override
-	public int getCapacity(int slot, ItemResource resource) {
+	public int getCapacity(int slot, ItemVariant resource) {
 		return Integer.MAX_VALUE;
 	}
 
 	@Override
-	public int extract(int slot, ItemResource resource, int amount, TransactionContext transaction, IResourceExtractor extractSuper) {
+	public long extract(int slot, ItemVariant resource, long amount, TransactionContext transaction, IResourceExtractor extractSuper) {
 		return amount;
 	}
 
 	@Override
-	public int insert(int slot, ItemResource resource, int amount, TransactionContext transaction, IResourceInserter insertSuper) {
+	public long insert(int slot, ItemVariant resource, long amount, TransactionContext transaction, IResourceInserter insertSuper) {
 		if (!parent.getInternalStack(slot).isEmpty()) {
 			return 0;
 		}
@@ -82,7 +82,7 @@ public abstract class InfinityInventoryPart implements IInventoryPartHandler {
 	}
 
 	@Override
-	public void set(int slot, ItemResource resource, int amount, IndexModifier<ItemResource> setSuper) {
+	public void set(int slot, ItemVariant resource, int amount, ISlotResourceMutator setSuper) {
 		if (parent.getInternalStack(slot).isEmpty()) {
 			setSuper.set(slot, resource, amount);
 			cachedResources.remove(slot);
@@ -108,12 +108,12 @@ public abstract class InfinityInventoryPart implements IInventoryPartHandler {
 	}
 
 	@Override
-	public ItemResource getResource(int index, IntFunction<ItemResource> getResourceSuper) {
-		if (cachedResources.containsKey(index) && cachedResources.get(index).isEmpty() != parent.getInternalStack(index).isEmpty()) {
+	public ItemVariant getResource(int index, IntFunction<ItemVariant> getResourceSuper) {
+		if (cachedResources.containsKey(index) && cachedResources.get(index).isBlank() != parent.getInternalStack(index).isEmpty()) {
 			cachedResources.remove(index);
 		}
 
-		return cachedResources.computeIfAbsent(index, s -> ItemResource.of(parent.getInternalStack(s)));
+		return cachedResources.computeIfAbsent(index, s -> ItemVariant.of(parent.getInternalStack(s)));
 	}
 
 	@Override

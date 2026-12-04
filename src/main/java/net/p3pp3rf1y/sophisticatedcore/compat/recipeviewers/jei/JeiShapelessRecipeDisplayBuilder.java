@@ -9,11 +9,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.*;
-import net.minecraft.world.item.crafting.display.SlotDisplay;
 import net.minecraft.world.level.ItemLike;
-import net.neoforged.neoforge.common.crafting.CompoundIngredient;
-import net.neoforged.neoforge.common.crafting.CustomDisplayIngredient;
-import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
+import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.ComponentIngredients;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.ShapelessRecipeDisplayBuilder;
 
 import java.util.ArrayList;
@@ -43,14 +40,14 @@ public class JeiShapelessRecipeDisplayBuilder extends ShapelessRecipeDisplayBuil
 
 	@Override
 	public ShapelessRecipeDisplayBuilder<CraftingRecipe> requires(ItemStack itemStack) {
-		return requires(CustomDisplayIngredient.of(DataComponentIngredient.of(true, itemStack),
-				new SlotDisplay.ItemStackSlotDisplay(ItemStackTemplate.fromNonEmptyStack(itemStack))));
+		// TODO(port): custom display (NeoForge CustomDisplayIngredient) is not kept; plain component ingredient used
+		return requires(ComponentIngredients.of(itemStack));
 	}
 
 	@Override
 	protected ShapelessRecipeDisplayBuilder<CraftingRecipe> requiresItemStacks(List<ItemStack> itemStacks) {
-		return requires(CustomDisplayIngredient.of(getDisplayIngredient(itemStacks), new SlotDisplay.Composite(itemStacks.stream()
-				.map(ItemStackTemplate::fromNonEmptyStack).map(SlotDisplay.ItemStackSlotDisplay::new).map(SlotDisplay.class::cast).toList())));
+		// TODO(port): custom display (NeoForge CustomDisplayIngredient) is not kept; plain component ingredient used
+		return requires(getDisplayIngredient(itemStacks));
 	}
 
 	private static Ingredient getDisplayIngredient(List<ItemStack> itemStacks) {
@@ -59,10 +56,10 @@ public class JeiShapelessRecipeDisplayBuilder extends ShapelessRecipeDisplayBuil
 		}
 
 		if (itemStacks.size() == 1) {
-			return DataComponentIngredient.of(true, itemStacks.getFirst());
+			return ComponentIngredients.of(itemStacks.getFirst());
 		}
 
-		return CompoundIngredient.of(itemStacks.stream().map(stack -> DataComponentIngredient.of(true, stack)).toArray(Ingredient[]::new));
+		return ComponentIngredients.ofAny(itemStacks);
 	}
 
 	@Override

@@ -12,9 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.event.EventHooks;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ITrackedContentsItemResourceHandler;
@@ -22,7 +20,6 @@ import net.p3pp3rf1y.sophisticatedcore.upgrades.FilterLogic;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IFilteredUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.ITickableUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeWrapperBase;
-import net.p3pp3rf1y.sophisticatedcore.util.CapabilityHelper;
 import net.p3pp3rf1y.sophisticatedcore.util.InventoryHelper;
 import org.jspecify.annotations.Nullable;
 
@@ -98,14 +95,16 @@ public class FeedingUpgradeWrapper extends UpgradeWrapperBase<FeedingUpgradeWrap
 				stack.shrink(1);
 				inventory.setStackInSlot(slot, stack);
 
-				ItemStack resultItem = EventHooks.onItemUseFinish(player, singleItemCopy.copy(), 0,
-						singleItemCopy.getItem().finishUsingItem(singleItemCopy, level, player));
+				// TODO(port): NeoForge EventHooks.onItemUseFinish has no Fabric event yet; vanilla result is used directly
+				ItemStack resultItem = singleItemCopy.getItem().finishUsingItem(singleItemCopy, level, player);
 				if (!resultItem.isEmpty()) {
-					int inserted = InventoryHelper.insert(inventory, ItemResource.of(resultItem), resultItem.getCount());
+					int inserted = InventoryHelper.insert(inventory, ItemVariant.of(resultItem), resultItem.getCount());
 					if (inserted < resultItem.getCount()) {
 						ItemStack remaining = resultItem.copyWithCount(resultItem.getCount() - inserted);
-						CapabilityHelper.runOnCapability(player, Capabilities.Item.ENTITY, null,
-								playerInventory -> InventoryHelper.insertOrDropItem(player, remaining, playerInventory));
+						// TODO(port): was CapabilityHelper.runOnCapability(Capabilities.Item.ENTITY); inserting into the player inventory directly
+						if (!player.getInventory().add(remaining)) {
+							player.drop(remaining, false);
+						}
 					}
 				}
 
@@ -142,20 +141,20 @@ public class FeedingUpgradeWrapper extends UpgradeWrapperBase<FeedingUpgradeWrap
 	}
 
 	public HungerLevel getFeedAtHungerLevel() {
-		return upgrade.getOrDefault(ModCoreDataComponents.FEED_AT_HUNGER_LEVEL, HungerLevel.HALF);
+		return upgrade.getOrDefault(ModCoreDataComponents.FEED_AT_HUNGER_LEVEL.get(), HungerLevel.HALF);
 	}
 
 	public void setFeedAtHungerLevel(HungerLevel hungerLevel) {
-		upgrade.set(ModCoreDataComponents.FEED_AT_HUNGER_LEVEL, hungerLevel);
+		upgrade.set(ModCoreDataComponents.FEED_AT_HUNGER_LEVEL.get(), hungerLevel);
 		save();
 	}
 
 	public boolean shouldFeedImmediatelyWhenHurt() {
-		return upgrade.getOrDefault(ModCoreDataComponents.FEED_IMMEDIATELY_WHEN_HURT, true);
+		return upgrade.getOrDefault(ModCoreDataComponents.FEED_IMMEDIATELY_WHEN_HURT.get(), true);
 	}
 
 	public void setFeedImmediatelyWhenHurt(boolean feedImmediatelyWhenHurt) {
-		upgrade.set(ModCoreDataComponents.FEED_IMMEDIATELY_WHEN_HURT, feedImmediatelyWhenHurt);
+		upgrade.set(ModCoreDataComponents.FEED_IMMEDIATELY_WHEN_HURT.get(), feedImmediatelyWhenHurt);
 		save();
 	}
 }

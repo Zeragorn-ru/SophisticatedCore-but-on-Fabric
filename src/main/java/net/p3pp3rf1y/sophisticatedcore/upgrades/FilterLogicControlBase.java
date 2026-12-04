@@ -72,7 +72,7 @@ public abstract class FilterLogicControlBase<F extends FilterLogic, S extends Sl
 			addChild(new ToggleButton<>(new Position(x + 18, y), ButtonDefinitions.PRIMARY_MATCH, button -> {
 				PrimaryMatch next = container.getPrimaryMatch().next();
 				if (next == PrimaryMatch.TAGS) {
-					container.getFilterSlots().forEach(slot -> slot.x = StorageScreenBase.DISABLED_SLOT_X_POS);
+					container.getFilterSlots().forEach(slot -> SlotPositionHelper.setX(slot, StorageScreenBase.DISABLED_SLOT_X_POS));
 					onTagsMatchSelected();
 				}
 				container.setPrimaryMatch(next);
@@ -269,17 +269,17 @@ public abstract class FilterLogicControlBase<F extends FilterLogic, S extends Sl
 	public void moveSlotsToView() {
 		if (container.getPrimaryMatch() == PrimaryMatch.TAGS) {
 			Slot slot = container.getTagSelectionSlot();
-			slot.x = x - screen.getGuiLeft() + 1;
-			slot.y = y - screen.getGuiTop() + tagButtonsYOffset + 1;
-			container.getFilterSlots().forEach(s -> s.x = StorageScreenBase.DISABLED_SLOT_X_POS);
+			SlotPositionHelper.setX(slot, x - screen.getGuiLeft() + 1);
+			SlotPositionHelper.setY(slot, y - screen.getGuiTop() + tagButtonsYOffset + 1);
+			container.getFilterSlots().forEach(s -> SlotPositionHelper.setX(s, StorageScreenBase.DISABLED_SLOT_X_POS));
 		} else {
 			int upgradeSlotNumber = 0;
 			for (S slot : container.getFilterSlots()) {
-				slot.x = x - screen.getGuiLeft() + 1 + (upgradeSlotNumber % slotsPerRow) * 18;
-				slot.y = y - screen.getGuiTop() + slotsTopYOffset + 1 + (upgradeSlotNumber / slotsPerRow) * 18;
+				SlotPositionHelper.setX(slot, x - screen.getGuiLeft() + 1 + (upgradeSlotNumber % slotsPerRow) * 18);
+				SlotPositionHelper.setY(slot, y - screen.getGuiTop() + slotsTopYOffset + 1 + (upgradeSlotNumber / slotsPerRow) * 18);
 				upgradeSlotNumber++;
 			}
-			container.getTagSelectionSlot().x = StorageScreenBase.DISABLED_SLOT_X_POS;
+			SlotPositionHelper.setX(container.getTagSelectionSlot(), StorageScreenBase.DISABLED_SLOT_X_POS);
 		}
 	}
 

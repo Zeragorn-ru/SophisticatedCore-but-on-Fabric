@@ -123,7 +123,7 @@ public class CraftingDisplayCatalogRecipeManagerPlugin implements ISimpleRecipeM
 	}
 
 	private static boolean hasOnlyRenderInfo(ItemStack stack) {
-		return stack.has(ModCoreDataComponents.RENDER_DATA) && !stack.has(ModCoreDataComponents.MAIN_COLOR) && !stack.has(ModCoreDataComponents.ACCENT_COLOR);
+		return stack.has(ModCoreDataComponents.RENDER_DATA.get()) && !stack.has(ModCoreDataComponents.MAIN_COLOR.get()) && !stack.has(ModCoreDataComponents.ACCENT_COLOR.get());
 	}
 
 	private static boolean shouldSuppressSyntheticInput(ItemStack stack) {
@@ -135,8 +135,8 @@ public class CraftingDisplayCatalogRecipeManagerPlugin implements ISimpleRecipeM
 	}
 
 	private static boolean hasCoreRecipeMetadata(ItemStack stack) {
-		return stack.has(ModCoreDataComponents.NUMBER_OF_INVENTORY_SLOTS) || stack.has(ModCoreDataComponents.NUMBER_OF_UPGRADE_SLOTS)
-				|| stack.has(ModCoreDataComponents.STORAGE_UUID);
+		return stack.has(ModCoreDataComponents.NUMBER_OF_INVENTORY_SLOTS.get()) || stack.has(ModCoreDataComponents.NUMBER_OF_UPGRADE_SLOTS.get())
+				|| stack.has(ModCoreDataComponents.STORAGE_UUID.get());
 	}
 
 	private static boolean isGlobalSource(CraftingDisplayView view, ItemStack focusedInput) {
@@ -216,10 +216,10 @@ public class CraftingDisplayCatalogRecipeManagerPlugin implements ISimpleRecipeM
 
 	private static ItemStack getResult(CraftingRecipe recipe) {
 		if (recipe instanceof ShapedRecipe shapedRecipe) {
-			return shapedRecipe.result.create();
+			return RecipeFields.shapedResult(shapedRecipe).create();
 		}
 		if (recipe instanceof ShapelessRecipe shapelessRecipe) {
-			return shapelessRecipe.result.create();
+			return RecipeFields.shapelessResult(shapelessRecipe).create();
 		}
 		return ItemStack.EMPTY;
 	}

@@ -5,7 +5,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SettingsContainerMenu;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
@@ -28,7 +28,7 @@ public record SyncTemplateSettingsPayload(Map<Integer, ContainerContents.Setting
 		return TYPE;
 	}
 
-	public static void handlePayload(SyncTemplateSettingsPayload payload, IPayloadContext context) {
+	public static void handlePayload(SyncTemplateSettingsPayload payload, ClientPlayNetworking.Context context) {
 		Player player = context.player();
 		SettingsTemplateStorage settingsTemplateStorage = SettingsTemplateStorage.get();
 		settingsTemplateStorage.clearPlayerTemplates(player);

@@ -11,6 +11,7 @@ import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
+import net.p3pp3rf1y.sophisticatedcore.util.ServerAccess;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
 import org.apache.commons.io.IOUtils;
@@ -86,7 +87,8 @@ public class DatapackSettingsTemplateManager {
 						Reader reader = new BufferedReader(new InputStreamReader(inputstream, StandardCharsets.UTF_8))) {
 					String fileContents = IOUtils.toString(reader);
 
-					RegistryOps<Tag> ops = getRegistryLookup().createSerializationContext(NbtOps.INSTANCE);
+					// TODO(port): NeoForge's reload listener supplied the registry lookup; using the running server's registries instead.
+					RegistryOps<Tag> ops = ServerAccess.getCurrentServer().registryAccess().createSerializationContext(NbtOps.INSTANCE);
 					Pair<ContainerContents.SettingsData, Tag> decodeResult = ContainerContents.SettingsData.CODEC
 							.decode(ops, TagParser.parseCompoundFully(fileContents)).getOrThrow();
 					if (map.put(identifierWithoutSuffix, decodeResult.getFirst()) != null) {

@@ -3,15 +3,17 @@ package net.p3pp3rf1y.sophisticatedcore.upgrades.pump;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.transfer.access.ItemAccess;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.IServerUpdater;
-import net.p3pp3rf1y.sophisticatedcore.util.CapabilityHelper;
 import net.p3pp3rf1y.sophisticatedcore.util.NBTHelper;
 
+import java.util.Iterator;
 import java.util.function.Supplier;
 
 public class FluidFilterContainer {
@@ -26,16 +28,16 @@ public class FluidFilterContainer {
 		this.fluidFilterLogic = fluidFilterLogic;
 	}
 
-	public FluidStack getFluid(int index) {
+	public ResourceAmount<FluidVariant> getFluid(int index) {
 		return fluidFilterLogic.get().getFluid(index);
 	}
 
-	public void setFluid(int index, FluidStack fluid) {
+	public void setFluid(int index, ResourceAmount<FluidVariant> fluid) {
 		fluidFilterLogic.get().setFluid(index, fluid);
 		serverUpdater.sendDataToServer(() -> serializeSetFluidData(index, fluid));
 	}
 
-	private CompoundTag serializeSetFluidData(int index, FluidStack fluid) {
+	private CompoundTag serializeSetFluidData(int index, ResourceAmount<FluidVariant> fluid) {
 		CompoundTag ret = new CompoundTag();
 		CompoundTag fluidNbt = new CompoundTag();
 		fluidNbt.putInt("index", index);
@@ -47,7 +49,8 @@ public class FluidFilterContainer {
 	public boolean handlePacket(CompoundTag data) {
 		if (data.contains(DATA_FLUID)) {
 			data.getCompound(DATA_FLUID).ifPresent(fluidData -> {
-				FluidStack fluid = NBTHelper.deserializeFluidFromTag(fluidData.getCompoundOrEmpty("fluid")).orElse(FluidStack.EMPTY);
+				ResourceAmount<FluidVariant> fluid = NBTHelper.deserializeFluidFromTag(fluidData.getCompoundOrEmpty("fluid"))
+						.orElse(new ResourceAmount<>(FluidVariant.blank(), 0));
 				setFluid(fluidData.getIntOr("index", 0), fluid);
 			});
 			return true;
@@ -62,25 +65,29 @@ public class FluidFilterContainer {
 	public boolean slotClick(int index) {
 		ItemStack carried = player.containerMenu.getCarried();
 		if (carried.isEmpty()) {
-			setFluid(index, FluidStack.EMPTY);
+			setFluid(index, new ResourceAmount<>(FluidVariant.blank(), 0));
 			return true;
 		}
 
-		FluidResource containedFluid = getContainedFluid(carried);
-		if (containedFluid.isEmpty()) {
+		FluidVariant containedFluid = getContainedFluid(carried);
+		if (containedFluid.isBlank()) {
 			return false;
 		}
 
-		setFluid(index, containedFluid.toStack(FluidType.BUCKET_VOLUME));
+		setFluid(index, new ResourceAmount<>(containedFluid, FluidConstants.BUCKET));
 		return true;
 	}
 
-	public static FluidResource getContainedFluid(ItemStack stack) {
+	public static FluidVariant getContainedFluid(ItemStack stack) {
 		if (stack.isEmpty()) {
-			return FluidResource.EMPTY;
+			return FluidVariant.blank();
 		}
 
-		return CapabilityHelper.getFromCapability(ItemAccess.forStack(stack), Capabilities.Fluid.ITEM,
-				itemFluidHandler -> itemFluidHandler.size() > 0 ? itemFluidHandler.getResource(0) : FluidResource.EMPTY, FluidResource.EMPTY);
+		Storage<FluidVariant> itemFluidHandler = ContainerItemContext.withConstant(stack).find(FluidStorage.ITEM);
+		if (itemFluidHandler == null) {
+			return FluidVariant.blank();
+		}
+		Iterator<StorageView<FluidVariant>> tanks = itemFluidHandler.iterator();
+		return tanks.hasNext() ? tanks.next().getResource() : FluidVariant.blank();
 	}
 }

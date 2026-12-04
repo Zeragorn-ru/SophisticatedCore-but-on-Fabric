@@ -29,15 +29,15 @@ public class BlockTransformationUpgradeWrapper extends UpgradeWrapperBase<BlockT
 				if (slot == 0) {
 					ItemStack inputStack = getResource(0).toStack(getAmountAsInt(0));
 					if (inputStack.isEmpty()) {
-						upgrade.remove(ModCoreDataComponents.INPUT_ITEM);
+						upgrade.remove(ModCoreDataComponents.INPUT_ITEM.get());
 					} else {
-						upgrade.set(ModCoreDataComponents.INPUT_ITEM, SimpleItemContent.copyOf(inputStack));
+						upgrade.set(ModCoreDataComponents.INPUT_ITEM.get(), SimpleItemContent.copyOf(inputStack));
 					}
 				}
 				save();
 			}
 		};
-		ItemStack inputItem = upgrade.getOrDefault(ModCoreDataComponents.INPUT_ITEM, SimpleItemContent.EMPTY).copy();
+		ItemStack inputItem = upgrade.getOrDefault(ModCoreDataComponents.INPUT_ITEM.get(), SimpleItemContent.EMPTY).copy();
 		inputInventory.set(0, ItemResource.of(inputItem), inputItem.getCount());
 		recipeType = upgradeItem.getRecipeType();
 	}
@@ -48,16 +48,16 @@ public class BlockTransformationUpgradeWrapper extends UpgradeWrapperBase<BlockT
 
 	public void setResult(ItemStack result) {
 		if (result.isEmpty()) {
-			upgrade.remove(ModCoreDataComponents.RESULT_ITEM);
+			upgrade.remove(ModCoreDataComponents.RESULT_ITEM.get());
 			return;
 		}
 
-		upgrade.set(ModCoreDataComponents.RESULT_ITEM, SimpleItemContent.copyOf(result));
+		upgrade.set(ModCoreDataComponents.RESULT_ITEM.get(), SimpleItemContent.copyOf(result));
 		save();
 	}
 
 	public Optional<SimpleItemContent> getResult() {
-		return Optional.ofNullable(upgrade.get(ModCoreDataComponents.RESULT_ITEM));
+		return Optional.ofNullable(upgrade.get(ModCoreDataComponents.RESULT_ITEM.get()));
 	}
 
 	@Override
@@ -66,20 +66,20 @@ public class BlockTransformationUpgradeWrapper extends UpgradeWrapperBase<BlockT
 	}
 
 	public boolean shouldShiftClickIntoStorage() {
-		return upgrade.getOrDefault(ModCoreDataComponents.SHIFT_CLICK_INTO_STORAGE, true);
+		return upgrade.getOrDefault(ModCoreDataComponents.SHIFT_CLICK_INTO_STORAGE.get(), true);
 	}
 
 	public void setShiftClickIntoStorage(boolean shiftClickIntoStorage) {
-		upgrade.set(ModCoreDataComponents.SHIFT_CLICK_INTO_STORAGE, shiftClickIntoStorage);
+		upgrade.set(ModCoreDataComponents.SHIFT_CLICK_INTO_STORAGE.get(), shiftClickIntoStorage);
 		save();
 	}
 
 	public boolean shouldRefillInput() {
-		return upgrade.getOrDefault(ModCoreDataComponents.REFILL_INPUT, false);
+		return upgrade.getOrDefault(ModCoreDataComponents.REFILL_INPUT.get(), false);
 	}
 
 	public void setRefillInput(boolean refillInput) {
-		upgrade.set(ModCoreDataComponents.REFILL_INPUT, refillInput);
+		upgrade.set(ModCoreDataComponents.REFILL_INPUT.get(), refillInput);
 		save();
 	}
 

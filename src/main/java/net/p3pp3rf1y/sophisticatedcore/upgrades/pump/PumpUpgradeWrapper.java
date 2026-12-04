@@ -15,20 +15,21 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.fluid.FluidUtil;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointData;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.ITickableUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeWrapperBase;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.tank.TankContainerHandler;
 import net.p3pp3rf1y.sophisticatedcore.util.CapabilityHelper;
 import net.p3pp3rf1y.sophisticatedcore.util.CoreFakePlayer;
-import net.p3pp3rf1y.sophisticatedcore.util.MutableStackItemAccess;
 import net.p3pp3rf1y.sophisticatedcore.util.WorldHelper;
 import org.jspecify.annotations.Nullable;
 
@@ -66,7 +67,7 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 				storageWrapper.getFluidHandler().map(storageFluidHandler -> tick(storageFluidHandler, entity, level, pos)).orElse(DID_NOTHING_COOLDOWN_TIME));
 	}
 
-	private int tick(ResourceHandler<FluidResource> storageFluidHandler, @Nullable Entity entity, Level level, BlockPos pos) {
+	private int tick(Storage<FluidVariant> storageFluidHandler, @Nullable Entity entity, Level level, BlockPos pos) {
 		if (shouldInteractWithHand()) {
 			if (entity instanceof Player player) {
 				if (handleFluidContainerInHands(player, storageFluidHandler)) {
@@ -84,7 +85,7 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 						: DID_NOTHING_COOLDOWN_TIME);
 	}
 
-	private Optional<Integer> handleInWorldInteractions(ResourceHandler<FluidResource> storageFluidHandler, @Nullable Entity entity, Level level,
+	private Optional<Integer> handleInWorldInteractions(Storage<FluidVariant> storageFluidHandler, @Nullable Entity entity, Level level,
 			BlockPos pos) {
 		if (shouldInteractWithWorld()) {
 			Optional<Integer> newCooldown = interactWithWorld(level, pos, storageFluidHandler, entity);
@@ -98,7 +99,7 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 		return Optional.empty();
 	}
 
-	private Optional<Integer> interactWithAttachedFluidHandlers(Level level, BlockPos pos, ResourceHandler<FluidResource> storageFluidHandler,
+	private Optional<Integer> interactWithAttachedFluidHandlers(Level level, BlockPos pos, Storage<FluidVariant> storageFluidHandler,
 			@Nullable Player player) {
 		for (Direction dir : Direction.values()) {
 			BlockPos offsetPos = pos.offset(dir.getUnitVec3i());
@@ -122,16 +123,16 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 		return Optional.empty();
 	}
 
-	private int getMaxInOut() {
-		return Math.max(FluidType.BUCKET_VOLUME, (int) Math.min(Integer.MAX_VALUE,
-				(long) pumpUpgradeConfig.maxInputOutput.get() * storageWrapper.getFluidTransferScale() * getAdjustedStackMultiplier(storageWrapper)));
+	private long getMaxInOut() {
+		return Math.max(FluidConstants.BUCKET, (long) pumpUpgradeConfig.maxInputOutput.get() * TankContainerHandler.MILLIBUCKET
+				* storageWrapper.getFluidTransferScale() * getAdjustedStackMultiplier(storageWrapper));
 	}
 
 	public int getAdjustedStackMultiplier(IStorageWrapper storageWrapper) {
 		return 1 + (int) (pumpUpgradeConfig.stackMultiplierRatio.get() * (storageWrapper.getInventoryHandler().getStackSizeMultiplier() - 1));
 	}
 
-	private Optional<Integer> interactWithWorld(Level level, BlockPos pos, ResourceHandler<FluidResource> storageFluidHandler, @Nullable Entity entity) {
+	private Optional<Integer> interactWithWorld(Level level, BlockPos pos, Storage<FluidVariant> storageFluidHandler, @Nullable Entity entity) {
 		Optional<Player> interactingPlayer = getInteractingPlayer(level, pos, entity);
 		if (interactingPlayer.isEmpty()) {
 			return Optional.empty();
@@ -165,15 +166,15 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 		return Optional.empty();
 	}
 
-	private boolean placeFluidInWorld(Level level, ResourceHandler<FluidResource> storageFluidHandler, Direction dir, BlockPos offsetPos, Player player) {
+	private boolean placeFluidInWorld(Level level, Storage<FluidVariant> storageFluidHandler, Direction dir, BlockPos offsetPos, Player player) {
 		if (dir != Direction.UP) {
-			try (Transaction tx = Transaction.openRoot()) {
-				for (int tank = 0; tank < storageFluidHandler.size(); tank++) {
-					FluidResource tankFluid = storageFluidHandler.getResource(tank);
-					if (!tankFluid.isEmpty() && fluidFilterLogic.fluidMatches(tankFluid) && WorldHelper.playerMayInteract(player, offsetPos)
+			try (Transaction tx = Transaction.openOuter()) {
+				for (StorageView<FluidVariant> tank : storageFluidHandler) {
+					FluidVariant tankFluid = tank.getResource();
+					if (!tank.isResourceBlank() && fluidFilterLogic.fluidMatches(tankFluid) && WorldHelper.playerMayInteract(player, offsetPos)
 							&& isValidForFluidPlacement(level, offsetPos)
-							&& storageFluidHandler.extract(tankFluid, FluidType.BUCKET_VOLUME, tx) == FluidType.BUCKET_VOLUME
-							&& FluidUtil.tryPlaceFluid(tankFluid, null, level, InteractionHand.MAIN_HAND, offsetPos)) {
+							&& storageFluidHandler.extract(tankFluid, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET
+							&& tryPlaceFluid(tankFluid, level, InteractionHand.MAIN_HAND, offsetPos)) {
 						tx.commit();
 						return true;
 					}
@@ -183,12 +184,17 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 		return false;
 	}
 
+	// TODO(port): NeoForge FluidUtil.tryPlaceFluid has no Fabric equivalent yet; placing fluids from the pump into the world is disabled.
+	private static boolean tryPlaceFluid(FluidVariant fluid, Level level, InteractionHand hand, BlockPos pos) {
+		return false;
+	}
+
 	private boolean isValidForFluidPlacement(Level level, BlockPos offsetPos) {
 		BlockState blockState = level.getBlockState(offsetPos);
 		return blockState.isAir() || (!blockState.getFluidState().isEmpty() && !blockState.getFluidState().isSource());
 	}
 
-	private Optional<Integer> fillFromBlockInRange(Level level, BlockPos basePos, ResourceHandler<FluidResource> storageFluidHandler, Player player) {
+	private Optional<Integer> fillFromBlockInRange(Level level, BlockPos basePos, Storage<FluidVariant> storageFluidHandler, Player player) {
 		LinkedList<BlockPos> nextPositions = new LinkedList<>();
 		Set<BlockPos> searchedPositions = new HashSet<>();
 		nextPositions.add(basePos);
@@ -212,7 +218,7 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 		return Optional.empty();
 	}
 
-	private boolean fillFromBlock(Level level, BlockPos pos, ResourceHandler<FluidResource> storageFluidHandler, Player player) {
+	private boolean fillFromBlock(Level level, BlockPos pos, Storage<FluidVariant> storageFluidHandler, Player player) {
 		if (!WorldHelper.playerMayInteract(player, pos)) {
 			return false;
 		}
@@ -224,7 +230,7 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 			if (block instanceof BucketPickup bucketPickup) {
 				return pickupBlock(level, pos, storageFluidHandler, bucketPickup, fluidState, state, player);
 			}
-			ResourceHandler<FluidResource> fluidHandler = level.getCapability(Capabilities.Fluid.BLOCK, pos, null);
+			Storage<FluidVariant> fluidHandler = FluidStorage.SIDED.find(level, pos, (Direction) null);
 			if (fluidHandler == null) {
 				return false;
 			}
@@ -233,11 +239,11 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 		return false;
 	}
 
-	private static boolean pickupBlock(Level level, BlockPos pos, ResourceHandler<FluidResource> storageFluidHandler, BucketPickup bucketPickup,
+	private static boolean pickupBlock(Level level, BlockPos pos, Storage<FluidVariant> storageFluidHandler, BucketPickup bucketPickup,
 			FluidState fluidState, BlockState state, Player player) {
 		Fluid fluid = fluidState.getType();
-		try (Transaction tx = Transaction.openRoot()) {
-			if (storageFluidHandler.insert(FluidResource.of(fluid), FluidType.BUCKET_VOLUME, tx) == FluidType.BUCKET_VOLUME) {
+		try (Transaction tx = Transaction.openOuter()) {
+			if (storageFluidHandler.insert(FluidVariant.of(fluid), FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
 				bucketPickup.pickupBlock(player, level, pos, state);
 				tx.commit();
 				return true;
@@ -246,7 +252,7 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 		return false;
 	}
 
-	private boolean handleFluidContainersInHandsOfNearbyPlayers(Level level, BlockPos pos, ResourceHandler<FluidResource> storageFluidHandler) {
+	private boolean handleFluidContainersInHandsOfNearbyPlayers(Level level, BlockPos pos, Storage<FluidVariant> storageFluidHandler) {
 		AABB searchBox = new AABB(pos).inflate(PLAYER_SEARCH_RANGE);
 		for (Player player : level.players()) {
 			if (searchBox.contains(player.getX(), player.getY(), player.getZ()) && handleFluidContainerInHands(player, storageFluidHandler)) {
@@ -256,48 +262,42 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 		return false;
 	}
 
-	private boolean handleFluidContainerInHands(Player player, ResourceHandler<FluidResource> storageFluidHandler) {
+	private boolean handleFluidContainerInHands(Player player, Storage<FluidVariant> storageFluidHandler) {
 		return handleFluidContainerInHand(storageFluidHandler, player, InteractionHand.MAIN_HAND)
 				|| handleFluidContainerInHand(storageFluidHandler, player, InteractionHand.OFF_HAND);
 	}
 
-	private boolean handleFluidContainerInHand(ResourceHandler<FluidResource> storageFluidHandler, Player player, InteractionHand hand) {
+	private boolean handleFluidContainerInHand(Storage<FluidVariant> storageFluidHandler, Player player, InteractionHand hand) {
 		ItemStack itemInHand = player.getItemInHand(hand);
 		if (itemInHand.getCount() != 1 || itemInHand == storageWrapper.getWrappedStorageStack()) {
 			return false;
 		}
-		LinkedStorageEndpointData endpoint = itemInHand.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
+		LinkedStorageEndpointData endpoint = itemInHand.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get());
 		if (endpoint != null && storageWrapper.getContentsUuid().filter(endpoint.groupId()::equals).isPresent()) {
 			return false;
 		}
-		MutableStackItemAccess itemAccess = new MutableStackItemAccess(itemInHand);
-		return CapabilityHelper.getFromFluidHandler(itemAccess, itemFluidHandler -> {
-			if (isInput()) {
-				if (tryFluidTransfer(itemFluidHandler, storageFluidHandler)) {
-					player.setItemInHand(hand, itemAccess.getStack());
-					return true;
-				}
-				return false;
-			} else {
-				if (tryFluidTransfer(storageFluidHandler, itemFluidHandler)) {
-					player.setItemInHand(hand, itemAccess.getStack());
-					return true;
-				}
-				return false;
-			}
-		}, false);
+		// The hand context writes the container item back into the player's hand when the transfer commits.
+		Storage<FluidVariant> itemFluidHandler = ContainerItemContext.ofPlayerHand(player, hand).find(FluidStorage.ITEM);
+		if (itemFluidHandler == null) {
+			return false;
+		}
+		if (isInput()) {
+			return tryFluidTransfer(itemFluidHandler, storageFluidHandler);
+		} else {
+			return tryFluidTransfer(storageFluidHandler, itemFluidHandler);
+		}
 	}
 
-	private boolean tryFluidTransfer(ResourceHandler<FluidResource> fluidHandler, ResourceHandler<FluidResource> storageFluidHandler) {
-		return tryFluidTransfer(fluidHandler, storageFluidHandler, FluidType.BUCKET_VOLUME);
+	private boolean tryFluidTransfer(Storage<FluidVariant> fluidHandler, Storage<FluidVariant> storageFluidHandler) {
+		return tryFluidTransfer(fluidHandler, storageFluidHandler, FluidConstants.BUCKET);
 	}
 
-	private boolean tryFluidTransfer(ResourceHandler<FluidResource> source, ResourceHandler<FluidResource> target, int maxDrain) {
-		for (int i = 0; i < source.size(); i++) {
-			FluidResource sourceFluid = source.getResource(i);
-			if (!sourceFluid.isEmpty() && fluidFilterLogic.fluidMatches(sourceFluid)) {
-				try (Transaction tx = Transaction.openRoot()) {
-					int inserted = target.insert(sourceFluid, Math.min(maxDrain, source.getAmountAsInt(i)), tx);
+	private boolean tryFluidTransfer(Storage<FluidVariant> source, Storage<FluidVariant> target, long maxDrain) {
+		for (StorageView<FluidVariant> sourceView : source) {
+			FluidVariant sourceFluid = sourceView.getResource();
+			if (!sourceView.isResourceBlank() && fluidFilterLogic.fluidMatches(sourceFluid)) {
+				try (Transaction tx = Transaction.openOuter()) {
+					long inserted = target.insert(sourceFluid, Math.min(maxDrain, sourceView.getAmount()), tx);
 					if (inserted <= 0) {
 						continue;
 					}
@@ -312,12 +312,12 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 	}
 
 	public void setIsInput(boolean input) {
-		upgrade.set(ModCoreDataComponents.IS_INPUT, input);
+		upgrade.set(ModCoreDataComponents.IS_INPUT.get(), input);
 		save();
 	}
 
 	public boolean isInput() {
-		return upgrade.getOrDefault(ModCoreDataComponents.IS_INPUT, true);
+		return upgrade.getOrDefault(ModCoreDataComponents.IS_INPUT.get(), true);
 	}
 
 	public FluidFilterLogic getFluidFilterLogic() {
@@ -325,29 +325,29 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 	}
 
 	public void setInteractWithHand(boolean interactWithHand) {
-		upgrade.set(ModCoreDataComponents.INTERACT_WITH_HAND, interactWithHand);
+		upgrade.set(ModCoreDataComponents.INTERACT_WITH_HAND.get(), interactWithHand);
 		save();
 	}
 
 	public boolean shouldInteractWithHand() {
-		return upgrade.getOrDefault(ModCoreDataComponents.INTERACT_WITH_HAND, upgradeItem.getInteractWithHandDefault());
+		return upgrade.getOrDefault(ModCoreDataComponents.INTERACT_WITH_HAND.get(), upgradeItem.getInteractWithHandDefault());
 	}
 
 	public void setInteractWithWorld(boolean interactWithWorld) {
-		upgrade.set(ModCoreDataComponents.INTERACT_WITH_WORLD, interactWithWorld);
+		upgrade.set(ModCoreDataComponents.INTERACT_WITH_WORLD.get(), interactWithWorld);
 		save();
 	}
 
 	public boolean shouldInteractWithWorld() {
-		return upgrade.getOrDefault(ModCoreDataComponents.INTERACT_WITH_WORLD, upgradeItem.getInteractWithWorldDefault());
+		return upgrade.getOrDefault(ModCoreDataComponents.INTERACT_WITH_WORLD.get(), upgradeItem.getInteractWithWorldDefault());
 	}
 
 	public void setInteractWithFluidHandlers(boolean interactWithFluidHandlers) {
-		upgrade.set(ModCoreDataComponents.INTERACT_WITH_FLUID_HANDLERS, interactWithFluidHandlers);
+		upgrade.set(ModCoreDataComponents.INTERACT_WITH_FLUID_HANDLERS.get(), interactWithFluidHandlers);
 		save();
 	}
 
 	public boolean shouldInteractWithFluidHandlers() {
-		return upgrade.getOrDefault(ModCoreDataComponents.INTERACT_WITH_FLUID_HANDLERS, upgradeItem.getInteractWithFluidHandlersDefault());
+		return upgrade.getOrDefault(ModCoreDataComponents.INTERACT_WITH_FLUID_HANDLERS.get(), upgradeItem.getInteractWithFluidHandlersDefault());
 	}
 }

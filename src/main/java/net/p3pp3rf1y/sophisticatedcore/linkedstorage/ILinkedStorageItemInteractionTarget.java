@@ -16,7 +16,7 @@ public interface ILinkedStorageItemInteractionTarget extends ILinkedStorageInter
 
 	@Override
 	default LinkedStorageEndpointData getLinkedStorageEndpointData() {
-		return getLinkedStorageItem().get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
+		return getLinkedStorageItem().get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get());
 	}
 
 	@Override

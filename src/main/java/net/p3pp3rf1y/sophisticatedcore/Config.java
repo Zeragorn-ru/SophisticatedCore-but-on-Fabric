@@ -3,9 +3,6 @@ package net.p3pp3rf1y.sophisticatedcore;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.event.config.ModConfigEvent;
-import net.neoforged.neoforge.common.ModConfigSpec;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.SortButtonsPosition;
 import net.p3pp3rf1y.sophisticatedcore.util.RegistryHelper;
 import org.apache.commons.lang3.tuple.Pair;
@@ -14,6 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 public class Config {
 	private static final String ENABLED_ITEM_MATCHER = "([a-z0-9_.-]+:[a-z0-9_/.-]+\\|(true|false))";
@@ -36,6 +36,123 @@ public class Config {
 		COMMON = commonSpec.getLeft();
 	}
 
+	/**
+	 * Plain-Java replacement for NeoForge's {@code ModConfigSpec}. Values live in memory with their defaults.
+	 * Other packages can switch their import from {@code NeoForge ModConfigSpec} to {@code Config.ModConfigSpec}.
+	 * TODO(port): persist to / load from a config file (NeoForge handled this via ModConfig).
+	 */
+	public static final class ModConfigSpec {
+		private ModConfigSpec() {
+		}
+
+		/** NeoForge reports a spec as loaded once its config file was read. Without persistence the defaults are always active. */
+		public boolean isLoaded() {
+			return true;
+		}
+
+		/** TODO(port): write values to disk. */
+		public void save() {
+			// no persistence yet
+		}
+
+		public static final class Builder {
+			public Builder comment(String comment) {
+				return this;
+			}
+
+			public Builder push(String path) {
+				return this;
+			}
+
+			public Builder pop() {
+				return this;
+			}
+
+			public <T> Pair<T, ModConfigSpec> configure(Function<Builder, T> factory) {
+				return Pair.of(factory.apply(this), new ModConfigSpec());
+			}
+
+			public BooleanValue define(String path, boolean defaultValue) {
+				return new BooleanValue(defaultValue);
+			}
+
+			public IntValue define(String path, int defaultValue) {
+				return new IntValue(defaultValue);
+			}
+
+			public IntValue defineInRange(String path, int defaultValue, int min, int max) {
+				return new IntValue(defaultValue);
+			}
+
+			public DoubleValue define(String path, double defaultValue) {
+				return new DoubleValue(defaultValue);
+			}
+
+			public DoubleValue defineInRange(String path, double defaultValue, double min, double max) {
+				return new DoubleValue(defaultValue);
+			}
+
+			public ConfigValue<String> define(String path, String defaultValue) {
+				return new ConfigValue<>(defaultValue);
+			}
+
+			public <E extends Enum<E>> EnumValue<E> defineEnum(String path, E defaultValue) {
+				return new EnumValue<>(defaultValue);
+			}
+
+			public <T> ConfigValue<List<? extends T>> defineListAllowEmpty(String path, Supplier<List<? extends T>> defaultSupplier,
+					Supplier<T> newElementSupplier, Predicate<Object> elementValidator) {
+				return new ConfigValue<>(defaultSupplier.get());
+			}
+		}
+
+		public static class ConfigValue<T> {
+			private final T defaultValue;
+			private T value;
+
+			ConfigValue(T defaultValue) {
+				this.defaultValue = defaultValue;
+				this.value = defaultValue;
+			}
+
+			public T get() {
+				return value;
+			}
+
+			public void set(T newValue) {
+				value = newValue;
+			}
+
+			public T getDefault() {
+				return defaultValue;
+			}
+		}
+
+		public static final class BooleanValue extends ConfigValue<Boolean> {
+			BooleanValue(boolean defaultValue) {
+				super(defaultValue);
+			}
+		}
+
+		public static final class IntValue extends ConfigValue<Integer> {
+			IntValue(int defaultValue) {
+				super(defaultValue);
+			}
+		}
+
+		public static final class DoubleValue extends ConfigValue<Double> {
+			DoubleValue(double defaultValue) {
+				super(defaultValue);
+			}
+		}
+
+		public static final class EnumValue<E extends Enum<E>> extends ConfigValue<E> {
+			EnumValue(E defaultValue) {
+				super(defaultValue);
+			}
+		}
+	}
+
 	public static class Client {
 		public final ModConfigSpec.EnumValue<SortButtonsPosition> sortButtonsPosition;
 		public final ModConfigSpec.BooleanValue playButtonSound;
@@ -54,12 +171,10 @@ public class Config {
 		private boolean configChanged = false;
 		public final EnabledItems enabledItems;
 
-		public void initListeners(IEventBus modBus) {
-			modBus.addListener(this::onConfigReload);
-		}
-
-		@SuppressWarnings("unused") // need the Event parameter for forge reflection to understand what event this listens to
-		public void onConfigReload(ModConfigEvent.Reloading event) {
+		/**
+		 * TODO(port): NeoForge's ModConfigEvent.Reloading listener cleared the enabled items cache on config reload. Nothing fires that event on Fabric yet.
+		 */
+		public void onConfigReload() {
 			enabledItems.enabledMap.clear();
 		}
 

@@ -15,7 +15,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.storage.LevelResource;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.TranslationHelper;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
@@ -315,7 +315,7 @@ public class TemplatePersistanceContainer {
 
 			DatapackSettingsTemplateManager.putTemplate(playersFolder, fileName, data);
 
-			PacketDistributor.sendToPlayer(serverPlayer, new SyncDatapackSettingsTemplatePayload(playersFolder, fileName, data));
+			ServerPlayNetworking.send(serverPlayer, new SyncDatapackSettingsTemplatePayload(playersFolder, fileName, data));
 
 			initSlots();
 

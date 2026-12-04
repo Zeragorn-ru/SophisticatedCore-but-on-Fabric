@@ -8,8 +8,9 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.block.FluidModel;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.world.level.material.FluidState;
-import net.neoforged.neoforge.client.fluid.FluidTintSource;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.WidgetBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Dimension;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.GuiHelper;
@@ -39,14 +40,13 @@ public class FluidFilterControl extends WidgetBase {
 	@Override
 	protected void extractWidget(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
 		for (int i = 0; i < container.getNumberOfFluidFilters(); i++) {
-			FluidStack fluid = container.getFluid(i);
-			if (!fluid.isEmpty()) {
-				FluidState fluidState = fluid.getFluid().defaultFluidState();
+			ResourceAmount<FluidVariant> fluid = container.getFluid(i);
+			if (!fluid.resource().isBlank()) {
+				FluidState fluidState = fluid.resource().getFluid().defaultFluidState();
 				FluidModel fluidModel = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(fluidState);
 				TextureAtlasSprite still = fluidModel.stillMaterial().sprite();
-				int color = fluidModel.tintSource() instanceof FluidTintSource fluidTintSource
-						? fluidTintSource.colorAsStack(fluid)
-						: fluidModel.tintSource() != null ? fluidModel.tintSource().color(fluidState.createLegacyBlock()) : -1;
+				// TODO(port): tint - NeoForge FluidTintSource.colorAsStack(FluidStack) has no Fabric equivalent; using the block-state tint.
+				int color = fluidModel.tintSource() != null ? fluidModel.tintSource().color(fluidState.createLegacyBlock()) : -1;
 				GuiHelper.renderTiledSprite(guiGraphics, still, color, x + i * 18 + 1, y + 1, 16);
 			}
 		}
@@ -68,9 +68,9 @@ public class FluidFilterControl extends WidgetBase {
 	@Override
 	public void extractTooltip(Screen screen, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
 		getSlotClicked(mouseX, mouseY).ifPresent(slot -> {
-			FluidStack fluid = container.getFluid(slot);
-			if (!fluid.isEmpty()) {
-				GuiHelper.extractTooltip(screen, guiGraphics, List.of(fluid.getHoverName()), mouseX, mouseY);
+			ResourceAmount<FluidVariant> fluid = container.getFluid(slot);
+			if (!fluid.resource().isBlank()) {
+				GuiHelper.extractTooltip(screen, guiGraphics, List.of(FluidVariantAttributes.getName(fluid.resource())), mouseX, mouseY);
 			}
 		});
 	}
@@ -95,7 +95,7 @@ public class FluidFilterControl extends WidgetBase {
 		// TODO narration
 	}
 
-	public void setFluid(int index, FluidStack fluid) {
+	public void setFluid(int index, ResourceAmount<FluidVariant> fluid) {
 		container.setFluid(index, fluid);
 	}
 }

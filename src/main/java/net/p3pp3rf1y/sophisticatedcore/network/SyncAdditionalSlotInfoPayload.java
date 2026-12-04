@@ -8,7 +8,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.item.Item;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.IAdditionalSlotInfoMenu;
 import net.p3pp3rf1y.sophisticatedcore.util.StreamCodecHelper;
@@ -35,7 +35,7 @@ public record SyncAdditionalSlotInfoPayload(Set<Integer> inaccessibleSlots, Set<
 		return TYPE;
 	}
 
-	public static void handlePayload(SyncAdditionalSlotInfoPayload payload, IPayloadContext context) {
+	public static void handlePayload(SyncAdditionalSlotInfoPayload payload, ClientPlayNetworking.Context context) {
 		if (!(context.player().containerMenu instanceof IAdditionalSlotInfoMenu menu)) {
 			return;
 		}

@@ -1,15 +1,12 @@
 package net.p3pp3rf1y.sophisticatedcore.inventory;
 
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.transfer.IndexModifier;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
-import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IExtractResponseUpgrade;
@@ -31,7 +28,6 @@ import java.util.function.IntPredicate;
 public abstract class InventoryHandler extends ItemStacksResourceHandler
 		implements
 			ITrackedContentsItemResourceHandler,
-			IndexModifier<ItemResource>,
 			IInsertBlockOverride {
 	protected final IStorageWrapper storageWrapper;
 	private final ContainerContents.InventoryData inventoryData;
@@ -75,16 +71,16 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 		isInitializing = false;
 	}
 
-	protected final void directSet(int index, ItemResource resource, int amount) {
+	protected final void directSet(int index, ItemVariant resource, int amount) {
 		if (amount == 0) {
-			super.set(index, ItemResource.EMPTY, 0);
+			super.set(index, ItemVariant.blank(), 0);
 			return;
 		}
 		super.set(index, resource, amount);
 	}
 
 	@Override
-	public void set(int index, ItemResource resource, int amount) {
+	public void set(int index, ItemVariant resource, int amount) {
 		inventoryPartitioner.getPartBySlot(index).set(index, resource, amount, this::directSet);
 	}
 
@@ -155,26 +151,26 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 		return inventoryPartitioner.getPartBySlot(slot).getSlotLimit(slot);
 	}
 
-	protected int getCapacityNoInit(int index, ItemResource resource) {
+	protected int getCapacityNoInit(int index, ItemVariant resource) {
 		return inventoryPartitioner.getPartBySlot(index).getCapacity(index, resource);
 	}
 
 	@Override
-	protected int getCapacity(int index, ItemResource resource) {
+	protected int getCapacity(int index, ItemVariant resource) {
 		return inventoryPartitioner.getPartBySlot(index).getCapacity(index, resource);
 	}
 
 	@Override
-	public long getCapacityAsLong(int index, ItemResource resource) {
+	public long getCapacityAsLong(int index, ItemVariant resource) {
 		Objects.checkIndex(index, this.size());
 		return getCapacity(index, resource);
 	}
 
-	public int getBaseCapacity(ItemResource resource) {
+	public int getBaseCapacity(ItemVariant resource) {
 		if (!stackUpgradeConfig.canStackItem(resource.getItem())) {
-			return resource.getMaxStackSize();
+			return resource.toStack().getMaxStackSize();
 		}
-		int maxStackSize = resource.isEmpty() ? getBaseSlotLimit() : resource.getMaxStackSize();
+		int maxStackSize = resource.isBlank() ? getBaseSlotLimit() : resource.toStack().getMaxStackSize();
 
 		if (baseSlotLimit < 64) {
 			return (int) Math.max(1, (double) maxStackSize * baseSlotLimit / 64);
@@ -212,9 +208,9 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 	}
 
 	@Override
-	public int extract(ItemResource resource, int amount, TransactionContext transaction) {
+	public long extract(ItemVariant resource, long amount, TransactionContext transaction) {
 		ISlotTracker tracker = getSlotTracker();
-		int extracted = 0;
+		long extracted = 0;
 
 		ItemStackKey stackKey = ItemStackKey.of(resource);
 		int originalSize = tracker.getPartialSlots(stackKey).size();
@@ -241,12 +237,12 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 	}
 
 	@Override
-	public int extract(int index, ItemResource resource, int amount, TransactionContext transaction) {
+	public long extract(int index, ItemVariant resource, long amount, TransactionContext transaction) {
 		if (isSlotBlocked.test(index)) {
 			return 0;
 		}
 		getSlotTrackerJournal(index).updateSnapshots(transaction);
-		int result = inventoryPartitioner.getPartBySlot(index).extract(index, resource, amount, transaction, super::extract);
+		long result = inventoryPartitioner.getPartBySlot(index).extract(index, resource, amount, transaction, super::extract);
 		if (result > 0) {
 			getSlotTracker().removeAndSetSlotIndexes(this, index, getStackInSlot(index));
 
@@ -256,7 +252,7 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 	}
 
 	@Override
-	public ItemResource getResource(int index) {
+	public ItemVariant getResource(int index) {
 		return inventoryPartitioner.getPartBySlot(index).getResource(index, super::getResource);
 	}
 
@@ -316,12 +312,12 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 	}
 
 	@Override
-	public int insert(ItemResource resource, int amount, TransactionContext tx) {
+	public long insert(ItemVariant resource, long amount, TransactionContext tx) {
 		ISlotTracker tracker = getSlotTracker();
 		MemorySettingsCategory mem = storageWrapper.getSettingsHandler().getTypeCategory(MemorySettingsCategory.class);
 		Item item = resource.getItem();
 		ItemStackKey key = ItemStackKey.of(resource);
-		int moved = 0;
+		long moved = 0;
 
 		moved += runOnBeforeInsert(resource, amount, storageWrapper);
 
@@ -405,8 +401,8 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 	}
 
 	@Override
-	public int insert(int index, ItemResource resource, int amount, TransactionContext tx) {
-		int inserted = runOnBeforeInsert(resource, amount, storageWrapper);
+	public long insert(int index, ItemVariant resource, long amount, TransactionContext tx) {
+		long inserted = runOnBeforeInsert(resource, amount, storageWrapper);
 		if (inserted >= amount) {
 			return amount;
 		}
@@ -416,7 +412,7 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 			return inserted;
 		}
 
-		int countBeforeInsert = amount - inserted;
+		long countBeforeInsert = amount - inserted;
 		if (getSlotTracker().getEmptySlots().contains(index) && canInsertIntoEmptySlot(index, resource)
 				|| getSlotTracker().getPartialSlots(ItemStackKey.of(resource)).contains(index)) {
 			inserted += insertIntoSlot(index, resource, countBeforeInsert, tx);
@@ -427,13 +423,13 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 		return inserted;
 	}
 
-	private int insertIntoSlot(int index, ItemResource resource, int amount, TransactionContext tx) {
-		int consumed = runOnBeforeInsert(index, resource, amount, storageWrapper);
+	private long insertIntoSlot(int index, ItemVariant resource, long amount, TransactionContext tx) {
+		long consumed = runOnBeforeInsert(index, resource, amount, storageWrapper);
 		if (consumed >= amount) {
 			return amount;
 		}
 		getSlotTrackerJournal(index).updateSnapshots(tx);
-		int result = inventoryPartitioner.getPartBySlot(index).insert(index, resource, amount - consumed, tx, super::insert);
+		long result = inventoryPartitioner.getPartBySlot(index).insert(index, resource, amount - consumed, tx, super::insert);
 		if (result > 0) {
 			getSlotTracker().removeAndSetSlotIndexes(this, index, getStackInSlot(index));
 			runOnAfterInsert(index, tx);
@@ -443,7 +439,7 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 
 	public ItemStack insertItemOnlyToSlot(int slot, ItemStack stack) {
 		initSlotTracker();
-		ItemResource resource = getResource(slot);
+		ItemVariant resource = getResource(slot);
 		if (resource.matches(stack)) {
 			return triggerSlotOverflowUpgrades(insertItem(slot, stack));
 		}
@@ -463,10 +459,10 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 		if (isSlotBlocked.test(slot)) {
 			return stack;
 		}
-		ItemResource resource = ItemResource.of(stack);
-		int amount = stack.getCount();
-		int inserted;
-		try (Transaction tx = Transaction.openRoot()) {
+		ItemVariant resource = ItemVariant.of(stack);
+		long amount = stack.getCount();
+		long inserted;
+		try (Transaction tx = Transaction.openOuter()) {
 			inserted = insert(slot, resource, amount, tx);
 			if (inserted > 0) {
 				tx.commit();
@@ -479,17 +475,17 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 			return ItemStack.EMPTY;
 		}
 
-		return stack.copyWithCount(amount - inserted);
+		return stack.copyWithCount((int) (amount - inserted));
 	}
 
-	private int handleOverflow(ItemResource resource, int amount) {
+	private long handleOverflow(ItemVariant resource, long amount) {
 		if (amount <= 0 || !hasVoidUpgrade()) {
 			return 0;
 		}
 
 		ItemStackKey stackKey = ItemStackKey.of(resource);
 		if (hasOneFullStackOfItem(stackKey)) {
-			int inserted = 0;
+			long inserted = 0;
 			if (!hasInsertionSpace(resource, stackKey)) {
 				inserted = triggerStorageOverflowUpgrades(resource, amount);
 				if (inserted >= amount) {
@@ -501,7 +497,7 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 		return 0;
 	}
 
-	private boolean hasInsertionSpace(ItemResource resource, ItemStackKey stackKey) {
+	private boolean hasInsertionSpace(ItemVariant resource, ItemStackKey stackKey) {
 		for (int slot : getSlotTracker().getPartialSlots(stackKey)) {
 			if (isValid(slot, resource) && getAmountAsLong(slot) < getCapacityAsLong(slot, resource)) {
 				return true;
@@ -515,7 +511,7 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 		return false;
 	}
 
-	private boolean canInsertIntoEmptySlot(int slot, ItemResource resource) {
+	private boolean canInsertIntoEmptySlot(int slot, ItemVariant resource) {
 		MemorySettingsCategory mem = storageWrapper.getSettingsHandler().getTypeCategory(MemorySettingsCategory.class);
 		return slot >= 0 && slot < size() && (shouldInsertIntoEmpty.getAsBoolean() || mem.isSlotSelected(slot) || filterItemSlots.containsSlot(slot))
 				&& mem.matchesFilter(slot, resource) && (!filterItemSlots.containsSlot(slot) || filterItemSlots.getSlots(resource.getItem()).contains(slot))
@@ -526,11 +522,11 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 		return getSlotTracker().getFullStacks().contains(stackKey) && !getSlotTracker().getFullSlots(stackKey).isEmpty();
 	}
 
-	private int triggerStorageOverflowUpgrades(ItemResource resource, int amount) {
-		int ret = 0;
+	private long triggerStorageOverflowUpgrades(ItemVariant resource, long amount) {
+		long ret = 0;
 		for (IOverflowResponseUpgrade overflowUpgrade : storageWrapper.getUpgradeHandler()
 				.getWrappersThatImplementFromMainStorage(IOverflowResponseUpgrade.class)) {
-			ret = overflowUpgrade.onStorageOverflow(resource, amount);
+			ret = overflowUpgrade.onStorageOverflow(resource, (int) amount);
 			if (ret >= amount) {
 				break;
 			}
@@ -549,11 +545,11 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 		return ret;
 	}
 
-	private int triggerSlotOverflowUpgrades(ItemResource resource, int amount) {
-		int ret = 0;
+	private long triggerSlotOverflowUpgrades(ItemVariant resource, long amount) {
+		long ret = 0;
 		for (IOverflowResponseUpgrade overflowUpgrade : storageWrapper.getUpgradeHandler()
 				.getWrappersThatImplementFromMainStorage(IOverflowResponseUpgrade.class)) {
-			ret = overflowUpgrade.onSlotOverflow(resource, amount);
+			ret = overflowUpgrade.onSlotOverflow(resource, (int) amount);
 			if (ret >= amount) {
 				break;
 			}
@@ -561,11 +557,11 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 		return ret;
 	}
 
-	private int runOnBeforeInsert(ItemResource resource, int amount, IStorageWrapper storageWrapper) {
+	private long runOnBeforeInsert(ItemVariant resource, long amount, IStorageWrapper storageWrapper) {
 		List<IInsertResponseUpgrade> wrappers = storageWrapper.getUpgradeHandler().getWrappersThatImplementFromMainStorage(IInsertResponseUpgrade.class);
-		int moved = 0;
+		long moved = 0;
 		for (IInsertResponseUpgrade upgrade : wrappers) {
-			moved += upgrade.onBeforeInsert(this, resource, amount - moved);
+			moved += upgrade.onBeforeInsert(this, resource, (int) (amount - moved));
 			if (moved == amount) {
 				return amount;
 			}
@@ -573,11 +569,11 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 		return moved;
 	}
 
-	private int runOnBeforeInsert(int slot, ItemResource resource, int amount, IStorageWrapper storageWrapper) {
+	private long runOnBeforeInsert(int slot, ItemVariant resource, long amount, IStorageWrapper storageWrapper) {
 		List<IInsertResponseUpgrade> wrappers = storageWrapper.getUpgradeHandler().getWrappersThatImplementFromMainStorage(IInsertResponseUpgrade.class);
-		int moved = 0;
+		long moved = 0;
 		for (IInsertResponseUpgrade upgrade : wrappers) {
-			moved += upgrade.onBeforeInsert(this, slot, resource, amount - moved);
+			moved += upgrade.onBeforeInsert(this, slot, resource, (int) (amount - moved));
 			if (moved == amount) {
 				return amount;
 			}
@@ -585,7 +581,7 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 		return moved;
 	}
 
-	private void runOnAfterExtract(int slot, ItemResource originalResource) {
+	private void runOnAfterExtract(int slot, ItemVariant originalResource) {
 		List<IExtractResponseUpgrade> wrappers = storageWrapper.getUpgradeHandler().getWrappersThatImplementFromMainStorage(IExtractResponseUpgrade.class);
 		for (IExtractResponseUpgrade upgrade : wrappers) {
 			upgrade.onAfterExtract(this, slot, originalResource);
@@ -600,20 +596,20 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 	}
 
 	public boolean isItemValid(int slot, ItemStack stack, @Nullable Player player) {
-		return isItemValid(slot, ItemResource.of(stack), player);
+		return isItemValid(slot, ItemVariant.of(stack), player);
 	}
 
-	public boolean isItemValid(int slot, ItemResource resource, @Nullable Player player) {
+	public boolean isItemValid(int slot, ItemVariant resource, @Nullable Player player) {
 		return !isSlotBlocked.test(slot) && inventoryPartitioner.getPartBySlot(slot).isValid(slot, resource, player, super::isValid) && isAllowed(resource)
 				&& storageWrapper.getSettingsHandler().getTypeCategory(MemorySettingsCategory.class).matchesFilter(slot, resource);
 	}
 
 	@Override
-	public boolean isValid(int slot, ItemResource resource) {
+	public boolean isValid(int slot, ItemVariant resource) {
 		return isItemValid(slot, resource, null);
 	}
 
-	protected abstract boolean isAllowed(ItemResource resource);
+	protected abstract boolean isAllowed(ItemVariant resource);
 
 	public void saveInventory() {
 		saveHandler.run();
@@ -768,7 +764,7 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 
 		for (int i = 0; i < stacks.size(); ++i) {
 			ItemStack stack = stacks.get(i);
-			ItemResource resource = ItemResource.of(stack);
+			ItemVariant resource = ItemVariant.of(stack);
 			if (stack.getCount() < getCapacity(i, resource)) {
 				return false;
 			}
@@ -819,7 +815,7 @@ public abstract class InventoryHandler extends ItemStacksResourceHandler
 		}
 
 		@Override
-		protected void onRootCommit(SlotStacksSnapshot originalState) {
+		protected void onRootCommit() {
 			Set<Integer> committedRawSlots = rawSlots;
 			Set<Integer> committedAffectedSlots = affectedSlots;
 			boolean notifyFilters = filterItemsChanged;

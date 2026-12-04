@@ -13,8 +13,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.item.crafting.display.SlotDisplay;
-import net.neoforged.neoforge.common.crafting.ICustomIngredient;
-import net.neoforged.neoforge.common.crafting.IngredientType;
 import net.p3pp3rf1y.sophisticatedcore.crafting.IWrapperRecipe;
 import net.p3pp3rf1y.sophisticatedcore.util.RecipeHelper;
 import org.jetbrains.annotations.Nullable;
@@ -28,7 +26,7 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 
 public class ClientRecipeHelper {
-	private static final Ingredient EMPTY_DISPLAY_INGREDIENT = new EmptyDisplayIngredient().toVanilla();
+	private static final Ingredient EMPTY_DISPLAY_INGREDIENT = ComponentIngredients.empty();
 
 	private ClientRecipeHelper() {
 	}
@@ -166,42 +164,15 @@ public class ClientRecipeHelper {
 			return getResultItem(wrapperRecipe.getCompose(), registries);
 		}
 		if (recipe instanceof ShapedRecipe shapedRecipe) {
-			return shapedRecipe.result.create();
+			return RecipeFields.shapedResult(shapedRecipe).create();
 		}
 		if (recipe instanceof ShapelessRecipe shapelessRecipe) {
-			return shapelessRecipe.result.create();
+			return RecipeFields.shapelessResult(shapelessRecipe).create();
 		}
 		return ItemStack.EMPTY;
 	}
 
 	public static ResourceKey<Recipe<?>> recipeKey(Identifier id) {
 		return ResourceKey.create(Registries.RECIPE, id);
-	}
-
-	private record EmptyDisplayIngredient() implements ICustomIngredient {
-		@Override
-		public boolean test(ItemStack stack) {
-			return stack.isEmpty();
-		}
-
-		@Override
-		public Stream<Holder<Item>> items() {
-			return Stream.empty();
-		}
-
-		@Override
-		public boolean isSimple() {
-			return true;
-		}
-
-		@Override
-		public @Nullable IngredientType<?> getType() {
-			return null;
-		}
-
-		@Override
-		public SlotDisplay display() {
-			return SlotDisplay.Empty.INSTANCE;
-		}
 	}
 }

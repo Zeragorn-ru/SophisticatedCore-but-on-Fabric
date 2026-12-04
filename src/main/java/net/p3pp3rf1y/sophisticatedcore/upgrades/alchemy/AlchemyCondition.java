@@ -9,7 +9,6 @@ import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 
 import java.util.Locale;
 import java.util.Map;
@@ -18,12 +17,17 @@ import java.util.function.Predicate;
 
 public enum AlchemyCondition implements StringRepresentable {
 	NEVER(le -> false), ALWAYS(le -> true), UNDER_WATER(Entity::isUnderWater), ON_FIRE(Entity::isOnFire), FALLING(le -> le.fallDistance > 2), MINING(
-			le -> le instanceof ServerPlayer serverPlayer && serverPlayer.gameMode.isDestroyingBlock), SPRINTING(Entity::isSprinting), HURT(
+			le -> le instanceof ServerPlayer serverPlayer && isDestroyingBlock(serverPlayer)), SPRINTING(Entity::isSprinting), HURT(
 					(le, v) -> le.getHealth() > 0 && le.getHealth() < le.getMaxHealth() && le.getHealth() / le.getMaxHealth() < v, 0.75f), NEGATIVE_EFFECT((le,
 							v) -> le.getActiveEffects().stream().anyMatch(effect -> effect.getEffect().value().getCategory() == MobEffectCategory.HARMFUL));
 
+	// TODO(port: classtweaker): ServerPlayerGameMode#isDestroyingBlock is private in 26.2; mining is never detected yet
+	private static boolean isDestroyingBlock(ServerPlayer serverPlayer) {
+		return false;
+	}
+
 	public static final Codec<AlchemyCondition> CODEC = StringRepresentable.fromEnum(AlchemyCondition::values);
-	public static final StreamCodec<FriendlyByteBuf, AlchemyCondition> STREAM_CODEC = NeoForgeStreamCodecs.enumCodec(AlchemyCondition.class);
+	public static final StreamCodec<FriendlyByteBuf, AlchemyCondition> STREAM_CODEC = StreamCodec.of(FriendlyByteBuf::writeEnum, buf -> buf.readEnum(AlchemyCondition.class));
 
 	private final BiPredicate<LivingEntity, Float> predicate;
 	private final float defaultValue;

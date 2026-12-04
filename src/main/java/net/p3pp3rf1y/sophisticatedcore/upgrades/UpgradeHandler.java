@@ -3,10 +3,8 @@ package net.p3pp3rf1y.sophisticatedcore.upgrades;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.ValueInput;
-import net.neoforged.fml.util.thread.SidedThreadGroups;
-import net.neoforged.neoforge.transfer.IndexModifier;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStacksResourceHandler;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ISlotStackAccessor;
@@ -20,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
-public class UpgradeHandler extends ItemStacksResourceHandler implements ISlotStackAccessor, IndexModifier<ItemResource> {
+public class UpgradeHandler extends ItemStacksResourceHandler implements ISlotStackAccessor {
 	public static final String UPGRADE_INVENTORY_TAG = "upgradeInventory";
 	private final IStorageWrapper storageWrapper;
 	private final Runnable contentsSaveHandler;
@@ -48,7 +46,7 @@ public class UpgradeHandler extends ItemStacksResourceHandler implements ISlotSt
 		this.contentsSaveHandler = contentsSaveHandler;
 		this.onInvalidateUpgradeCaches = onInvalidateUpgradeCaches;
 		loadUpgradesFromData();
-		if (Thread.currentThread().getThreadGroup() == SidedThreadGroups.SERVER && storageWrapper.getRenderDataHandler().getUpgradeItems().size() != size()) {
+		if (isServerThread() && storageWrapper.getRenderDataHandler().getUpgradeItems().size() != size()) {
 			setRenderUpgradeItems();
 		}
 	}
@@ -71,8 +69,8 @@ public class UpgradeHandler extends ItemStacksResourceHandler implements ISlotSt
 	}
 
 	@Override
-	public boolean isValid(int index, ItemResource resource) {
-		return resource.isEmpty() || resource.getItem() instanceof IUpgradeItem<?> upgrade && upgrade.isCompatibleWith(storageWrapper);
+	public boolean isValid(int index, ItemVariant resource) {
+		return resource.isBlank() || resource.getItem() instanceof IUpgradeItem<?> upgrade && upgrade.isCompatibleWith(storageWrapper);
 	}
 
 	@Override
@@ -93,7 +91,7 @@ public class UpgradeHandler extends ItemStacksResourceHandler implements ISlotSt
 			return;
 		}
 
-		if (Thread.currentThread().getThreadGroup() == SidedThreadGroups.SERVER && !currentStack.isEmpty()) {
+		if (isServerThread() && !currentStack.isEmpty()) {
 			onUpgradeAdded(slot);
 		}
 	}
@@ -104,14 +102,12 @@ public class UpgradeHandler extends ItemStacksResourceHandler implements ISlotSt
 		storageWrapper.getRenderDataHandler().setUpgradeItems(upgradeItems);
 	}
 
-	@Override
+	// TODO(port): NeoForge ItemStacksResourceHandler provided the stacks codec; read the same list with vanilla codecs
 	public void deserialize(ValueInput input) {
-		input.read("stacks", this.codec).ifPresent(list -> {
-			NonNullList<ItemStack> maxSized = list;
-			if (stacks.size() != list.size()) {
-				int newSize = Math.max(stacks.size(), list.size());
-				maxSized = NonNullList.withSize(newSize, ItemStack.EMPTY);
-				Collections.copy(maxSized, list);
+		input.read("stacks", ItemStack.OPTIONAL_CODEC.listOf()).ifPresent(list -> {
+			NonNullList<ItemStack> maxSized = NonNullList.withSize(Math.max(stacks.size(), list.size()), ItemStack.EMPTY);
+			for (int slot = 0; slot < list.size(); slot++) {
+				maxSized.set(slot, list.get(slot));
 			}
 			this.stacks = maxSized;
 		});
@@ -191,7 +187,7 @@ public class UpgradeHandler extends ItemStacksResourceHandler implements ISlotSt
 	}
 
 	@Override
-	public void set(int index, ItemResource resource, int amount) {
+	public void set(int index, ItemVariant resource, int amount) {
 		setStackInSlot(index, resource.toStack(amount));
 	}
 
@@ -200,7 +196,7 @@ public class UpgradeHandler extends ItemStacksResourceHandler implements ISlotSt
 		ItemStack originalStack = getStackInSlot(slot);
 		Objects.checkIndex(slot, size());
 
-		if (Thread.currentThread().getThreadGroup() == SidedThreadGroups.SERVER && !originalStack.isEmpty() && !runningOnBeforeRemovedOnSlots.contains(slot)) {
+		if (isServerThread() && !originalStack.isEmpty() && !runningOnBeforeRemovedOnSlots.contains(slot)) {
 			runningOnBeforeRemovedOnSlots.add(slot);
 			if (!ItemStack.isSameItemSameComponents(originalStack, stack)) {
 				getSlotWrappers().get(slot).onBeforeRemoved();
@@ -379,7 +375,7 @@ public class UpgradeHandler extends ItemStacksResourceHandler implements ISlotSt
 	}
 
 	@Override
-	protected int getCapacity(int index, ItemResource resource) {
+	protected int getCapacity(int index, ItemVariant resource) {
 		return 1;
 	}
 
@@ -414,5 +410,10 @@ public class UpgradeHandler extends ItemStacksResourceHandler implements ISlotSt
 		public void clearCache() {
 			interfaceWrappers.clear();
 		}
+	}
+
+	// TODO(port): NeoForge SidedThreadGroups.SERVER; vanilla server thread is named "Server thread"
+	private static boolean isServerThread() {
+		return "Server thread".equals(Thread.currentThread().getName());
 	}
 }

@@ -4,13 +4,13 @@ import com.mojang.serialization.Codec;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.StringRepresentable;
-import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
+import net.minecraft.network.codec.ByteBufCodecs;
 
 public enum Context implements StringRepresentable {
 	PLAYER("player"), CONTAINER("container");
 
 	public static final Codec<Context> CODEC = StringRepresentable.fromEnum(Context::values);
-	public static final StreamCodec<FriendlyByteBuf, Context> STREAM_CODEC = NeoForgeStreamCodecs.enumCodec(Context.class);
+	public static final StreamCodec<FriendlyByteBuf, Context> STREAM_CODEC = ByteBufCodecs.<Context>idMapper(i -> values()[i], Context::ordinal).cast();
 
 	private final String name;
 

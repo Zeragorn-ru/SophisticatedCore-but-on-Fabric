@@ -1,15 +1,17 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.JukeboxSong;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.level.LevelEvent;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.lang.ref.WeakReference;
 import java.util.*;
@@ -22,11 +24,25 @@ public class ServerStorageSoundHandler {
 	private static final Map<ResourceKey<Level>, Long> lastWorldCheck = new HashMap<>();
 	private static final Map<ResourceKey<Level>, Map<UUID, SoundInfo>> worldStorageSoundInfos = new HashMap<>();
 
-	public static void tick(LevelTickEvent.Post event) {
-		if (!(event.getLevel() instanceof ServerLevel serverLevel)) {
-			return;
+	private static void sendToPlayersNear(ServerLevel level, double x, double y, double z, double radius, CustomPacketPayload payload) {
+		double radiusSqr = radius * radius;
+		for (ServerPlayer player : level.players()) {
+			if (player.distanceToSqr(x, y, z) < radiusSqr) {
+				ServerPlayNetworking.send(player, payload);
+			}
 		}
+	}
 
+	public static void register() {
+		ServerTickEvents.END_LEVEL_TICK.register(ServerStorageSoundHandler::tick);
+		// TODO(port): Fabric has no per-level unload event in this API version; the reset runs when the server stops.
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			worldStorageSoundInfos.clear();
+			lastWorldCheck.clear();
+		});
+	}
+
+	public static void tick(ServerLevel serverLevel) {
 		ResourceKey<Level> dim = serverLevel.dimension();
 		if (!worldStorageSoundInfos.containsKey(dim)) {
 			return;
@@ -119,13 +135,13 @@ public class ServerStorageSoundHandler {
 
 	public static void startPlayingDisc(ServerLevel serverLevel, BlockPos position, UUID storageUuid, Holder<JukeboxSong> song, Runnable onFinishedHandler) {
 		Vec3 pos = Vec3.atCenterOf(position);
-		PacketDistributor.sendToPlayersNear(serverLevel, null, pos.x, pos.y, pos.z, 128, new PlayDiscPayload(storageUuid, song, position));
+		sendToPlayersNear(serverLevel, pos.x, pos.y, pos.z, 128, new PlayDiscPayload(storageUuid, song, position));
 		putSoundInfo(serverLevel, storageUuid, onFinishedHandler, pos, serverLevel.getGameTime() + song.value().lengthInTicks());
 	}
 
 	public static void startPlayingDisc(ServerLevel serverLevel, Vec3 position, UUID storageUuid, int entityId, Holder<JukeboxSong> song,
 			Runnable onStopHandler) {
-		PacketDistributor.sendToPlayersNear(serverLevel, null, position.x(), position.y(), position.z(), 128, new PlayDiscPayload(storageUuid, song, entityId));
+		sendToPlayersNear(serverLevel, position.x(), position.y(), position.z(), 128, new PlayDiscPayload(storageUuid, song, entityId));
 		putSoundInfo(serverLevel, storageUuid, onStopHandler, position, serverLevel.getGameTime() + song.value().lengthInTicks());
 	}
 
@@ -151,17 +167,8 @@ public class ServerStorageSoundHandler {
 
 	private static void sendStopMessage(Level level, Vec3 position, UUID storageUuid) {
 		if (level instanceof ServerLevel serverLevel) {
-			PacketDistributor.sendToPlayersNear(serverLevel, null, position.x(), position.y(), position.z(), 128, new StopDiscPlaybackPayload(storageUuid));
+			sendToPlayersNear(serverLevel, position.x(), position.y(), position.z(), 128, new StopDiscPlaybackPayload(storageUuid));
 		}
 	}
 
-	@SuppressWarnings({"unused", "java:S1172"}) // needs to be here for addListener to recognize which event this method should be subscribed to
-	public static void onWorldUnload(LevelEvent.Unload evt) {
-		if (!(evt.getLevel() instanceof ServerLevel serverLevel)) {
-			return;
-		}
-
-		worldStorageSoundInfos.remove(serverLevel.dimension());
-		lastWorldCheck.remove(serverLevel.dimension());
-	}
 }

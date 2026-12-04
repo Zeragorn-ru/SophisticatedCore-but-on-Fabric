@@ -5,9 +5,9 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.p3pp3rf1y.sophisticatedcore.api.ISlotChangeResponseUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
@@ -35,7 +35,7 @@ public class VoidUpgradeWrapper extends UpgradeWrapperBase<VoidUpgradeWrapper, V
 	private final FilterLogic filterLogic;
 	private final FluidFilterLogic fluidFilterLogic;
 	private final Set<Integer> slotsToVoid = new HashSet<>();
-	private List<FluidResource> containedFilterFluids = null;
+	private List<FluidVariant> containedFilterFluids = null;
 	private VoidType voidType;
 
 	public VoidUpgradeWrapper(IStorageWrapper storageWrapper, ItemStack upgrade, Consumer<ItemStack> upgradeSaveHandler) {
@@ -52,15 +52,15 @@ public class VoidUpgradeWrapper extends UpgradeWrapperBase<VoidUpgradeWrapper, V
 
 	// TODO remove after the legacy component migration window closes
 	private void setFromLegacyComponent() {
-		if (upgrade.has(ModCoreDataComponents.LEGACY_SHOULD_VOID_OVERFLOW)) {
-			VoidType migratedVoidType = upgrade.get(ModCoreDataComponents.LEGACY_SHOULD_VOID_OVERFLOW) ? VoidType.SLOT_OVERFLOW : VoidType.ALWAYS;
-			upgrade.remove(ModCoreDataComponents.LEGACY_SHOULD_VOID_OVERFLOW);
+		if (upgrade.has(ModCoreDataComponents.LEGACY_SHOULD_VOID_OVERFLOW.get())) {
+			VoidType migratedVoidType = upgrade.get(ModCoreDataComponents.LEGACY_SHOULD_VOID_OVERFLOW.get()) ? VoidType.SLOT_OVERFLOW : VoidType.ALWAYS;
+			upgrade.remove(ModCoreDataComponents.LEGACY_SHOULD_VOID_OVERFLOW.get());
 			setVoidType(migratedVoidType);
 		}
 	}
 
 	@Override
-	public int onBeforeInsert(InventoryHandler inventoryHandler, int slot, ItemResource resource, int amount) {
+	public int onBeforeInsert(InventoryHandler inventoryHandler, int slot, ItemVariant resource, int amount) {
 		if (voidType == VoidType.SLOT_OVERFLOW && inventoryHandler.getStackInSlot(slot).isEmpty() && filterLogic.matchesFilter(resource)) {
 			if (hasSlotOverflowMatch(inventoryHandler, resource)) {
 				return amount;
@@ -72,7 +72,7 @@ public class VoidUpgradeWrapper extends UpgradeWrapperBase<VoidUpgradeWrapper, V
 	}
 
 	@Override
-	public int onBeforeInsert(InventoryHandler inventoryHandler, ItemResource resource, int amount) {
+	public int onBeforeInsert(InventoryHandler inventoryHandler, ItemVariant resource, int amount) {
 		return voidType == VoidType.ALWAYS && filterLogic.matchesFilter(resource) ? amount : 0;
 	}
 
@@ -85,7 +85,7 @@ public class VoidUpgradeWrapper extends UpgradeWrapperBase<VoidUpgradeWrapper, V
 		return fluidFilterLogic;
 	}
 
-	public boolean shouldVoidFluid(FluidResource fluid, VoidType voidType) {
+	public boolean shouldVoidFluid(FluidVariant fluid, VoidType voidType) {
 		if (getVoidType() != voidType) {
 			return false;
 		}
@@ -94,8 +94,8 @@ public class VoidUpgradeWrapper extends UpgradeWrapperBase<VoidUpgradeWrapper, V
 		return filterLogic.isAllowList() == matchesFilter;
 	}
 
-	private boolean containedFilterFluidMatches(FluidResource fluid) {
-		for (FluidResource containedFluid : getContainedFilterFluids()) {
+	private boolean containedFilterFluidMatches(FluidVariant fluid) {
+		for (FluidVariant containedFluid : getContainedFilterFluids()) {
 			if (containedFluid.equals(fluid)) {
 				return true;
 			}
@@ -104,7 +104,7 @@ public class VoidUpgradeWrapper extends UpgradeWrapperBase<VoidUpgradeWrapper, V
 		return false;
 	}
 
-	private List<FluidResource> getContainedFilterFluids() {
+	private List<FluidVariant> getContainedFilterFluids() {
 		if (containedFilterFluids == null) {
 			var filterHandler = filterLogic.getFilterHandler();
 			containedFilterFluids = new ArrayList<>(filterHandler.size());
@@ -123,12 +123,12 @@ public class VoidUpgradeWrapper extends UpgradeWrapperBase<VoidUpgradeWrapper, V
 	}
 
 	public void setShouldWorkdInGUI(boolean shouldWorkdInGUI) {
-		upgrade.set(ModCoreDataComponents.SHOULD_WORK_IN_GUI, shouldWorkdInGUI);
+		upgrade.set(ModCoreDataComponents.SHOULD_WORK_IN_GUI.get(), shouldWorkdInGUI);
 		save();
 	}
 
 	public boolean shouldWorkInGUI() {
-		return upgrade.getOrDefault(ModCoreDataComponents.SHOULD_WORK_IN_GUI, false);
+		return upgrade.getOrDefault(ModCoreDataComponents.SHOULD_WORK_IN_GUI.get(), false);
 	}
 
 	public void setVoidType(VoidType voidType) {
@@ -137,12 +137,12 @@ public class VoidUpgradeWrapper extends UpgradeWrapperBase<VoidUpgradeWrapper, V
 		}
 
 		this.voidType = voidType;
-		upgrade.set(ModCoreDataComponents.VOID_TYPE, voidType);
+		upgrade.set(ModCoreDataComponents.VOID_TYPE.get(), voidType);
 		save();
 	}
 
 	public void setVoidOverflowDefaultOrLoadFromNbt(VoidType voidOverflowDefault) {
-		VoidType vt = upgrade.getOrDefault(ModCoreDataComponents.VOID_TYPE, voidOverflowDefault);
+		VoidType vt = upgrade.getOrDefault(ModCoreDataComponents.VOID_TYPE.get(), voidOverflowDefault);
 		if (!upgradeItem.isVoidAlwaysEnabled() && vt == VoidType.ALWAYS) {
 			vt = VoidType.SLOT_OVERFLOW;
 		}
@@ -166,8 +166,8 @@ public class VoidUpgradeWrapper extends UpgradeWrapperBase<VoidUpgradeWrapper, V
 			return;
 		}
 
-		ItemResource resource = inventoryHandler.getResource(slot);
-		if (!resource.isEmpty() && filterLogic.matchesFilter(resource)) {
+		ItemVariant resource = inventoryHandler.getResource(slot);
+		if (!resource.isBlank() && filterLogic.matchesFilter(resource)) {
 			slotsToVoid.add(slot);
 		}
 	}
@@ -179,11 +179,11 @@ public class VoidUpgradeWrapper extends UpgradeWrapperBase<VoidUpgradeWrapper, V
 		}
 
 		InventoryHandler storageInventory = storageWrapper.getInventoryHandler();
-		try (Transaction tx = Transaction.openRoot()) {
+		try (Transaction tx = Transaction.openOuter()) {
 			for (int slot : slotsToVoid) {
-				ItemResource resource = storageInventory.getResource(slot);
-				int amount = storageInventory.getAmountAsInt(slot);
-				if (!resource.isEmpty() && amount > 0 && filterLogic.matchesFilter(resource)) {
+				ItemVariant resource = storageInventory.getResource(slot);
+				long amount = storageInventory.getAmountAsLong(slot);
+				if (!resource.isBlank() && amount > 0 && filterLogic.matchesFilter(resource)) {
 					storageInventory.extract(slot, resource, amount, tx);
 				}
 			}
@@ -204,12 +204,12 @@ public class VoidUpgradeWrapper extends UpgradeWrapperBase<VoidUpgradeWrapper, V
 	}
 
 	@Override
-	public int onSlotOverflow(ItemResource resource, int amount) {
+	public int onSlotOverflow(ItemVariant resource, int amount) {
 		return voidType == VoidType.SLOT_OVERFLOW && filterLogic.matchesFilter(resource) ? amount : 0;
 	}
 
 	@Override
-	public int onStorageOverflow(ItemResource resource, int amount) {
+	public int onStorageOverflow(ItemVariant resource, int amount) {
 		return voidType == VoidType.STORAGE_OVERFLOW && filterLogic.matchesFilter(resource) ? amount : 0;
 	}
 
@@ -219,7 +219,7 @@ public class VoidUpgradeWrapper extends UpgradeWrapperBase<VoidUpgradeWrapper, V
 	}
 
 	@Override
-	public boolean matchesFilter(ItemResource resource) {
+	public boolean matchesFilter(ItemVariant resource) {
 		return filterLogic.matchesFilter(resource);
 	}
 
@@ -234,7 +234,7 @@ public class VoidUpgradeWrapper extends UpgradeWrapperBase<VoidUpgradeWrapper, V
 	}
 
 	@Override
-	public boolean hasSlotOverflowMatch(InventoryHandler inventoryHandler, ItemResource resource) {
+	public boolean hasSlotOverflowMatch(InventoryHandler inventoryHandler, ItemVariant resource) {
 		if (filterLogic.shouldMatchDurability() && filterLogic.shouldMatchComponents()) {
 			return IOverflowResponseUpgrade.super.hasSlotOverflowMatch(inventoryHandler, resource);
 		}
@@ -272,7 +272,7 @@ public class VoidUpgradeWrapper extends UpgradeWrapperBase<VoidUpgradeWrapper, V
 				matchingStack.isEmpty(), matchingStack.getComponents());
 	}
 
-	private boolean stacksMatchForOverflow(ItemResource resource, ItemStack matchingStack) {
+	private boolean stacksMatchForOverflow(ItemVariant resource, ItemStack matchingStack) {
 		if (resource.getItem() != matchingStack.getItem()) {
 			return false;
 		}
@@ -281,7 +281,7 @@ public class VoidUpgradeWrapper extends UpgradeWrapperBase<VoidUpgradeWrapper, V
 			return false;
 		}
 
-		return !filterLogic.shouldMatchComponents() || ItemStackHelper.areItemStackComponentsEqualIgnoreDurability(resource.isEmpty(), resource.getComponents(),
+		return !filterLogic.shouldMatchComponents() || ItemStackHelper.areItemStackComponentsEqualIgnoreDurability(resource.isBlank(), resource.getComponents(),
 				matchingStack.isEmpty(), matchingStack.getComponents());
 	}
 

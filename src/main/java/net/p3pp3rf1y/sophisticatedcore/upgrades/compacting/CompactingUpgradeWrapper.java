@@ -5,9 +5,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.api.ISlotChangeResponseUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
@@ -56,7 +56,7 @@ public class CompactingUpgradeWrapper extends UpgradeWrapperBase<CompactingUpgra
 	}
 
 	@Override
-	public void onAfterExtract(InventoryHandler inventoryHandler, int slot, ItemResource originalResource) {
+	public void onAfterExtract(InventoryHandler inventoryHandler, int slot, ItemVariant originalResource) {
 		if (fullSlotsToCompactLater.containsKey(originalResource.getItem())) {
 			int fullSlot = fullSlotsToCompactLater.get(originalResource.getItem());
 			slotsToCompact.add(fullSlot);
@@ -90,9 +90,9 @@ public class CompactingUpgradeWrapper extends UpgradeWrapperBase<CompactingUpgra
 		int totalCount = compactingDefinition.count();
 		RecipeHelper.CompactingResult compactingResult = compactingDefinition.result();
 		if (!compactingResult.getResult().isEmpty()) {
-			try (Transaction childTx = Transaction.open(tx)) {
-				ItemResource resource = ItemResource.of(stack);
-				int extracted = inventoryHandler.extract(resource, totalCount, childTx);
+			try (Transaction childTx = Transaction.openNested(tx)) {
+				ItemVariant resource = ItemVariant.of(stack);
+				int extracted = (int) inventoryHandler.extract(resource, totalCount, childTx);
 				boolean hasCompacted = false;
 				int insertBackIntoSlot = -1;
 				while (extracted == totalCount) {
@@ -101,7 +101,7 @@ public class CompactingUpgradeWrapper extends UpgradeWrapperBase<CompactingUpgra
 							? Collections.emptyList()
 							: compactingResult.getRemainingItems().stream().map(ItemStack::copy).toList();
 
-					if (inventoryHandler.insert(ItemResource.of(resultCopy), resultCopy.getCount(), childTx) != resultCopy.getCount()
+					if (inventoryHandler.insert(ItemVariant.of(resultCopy), resultCopy.getCount(), childTx) != resultCopy.getCount()
 							|| !InventoryHelper.insertIntoInventory(remainingItemsCopy, inventoryHandler, childTx).isEmpty()) {
 						if (inventoryHandler.getAmountAsLong(slotBeingCompacted) + extracted >= inventoryHandler.getCapacityAsLong(slotBeingCompacted,
 								resource)) {
@@ -141,7 +141,7 @@ public class CompactingUpgradeWrapper extends UpgradeWrapperBase<CompactingUpgra
 	}
 
 	public boolean shouldCompactNonUncraftable() {
-		return upgrade.getOrDefault(ModCoreDataComponents.COMPACT_NON_UNCRAFTABLE, false);
+		return upgrade.getOrDefault(ModCoreDataComponents.COMPACT_NON_UNCRAFTABLE.get(), false);
 	}
 
 	private boolean canCompact(ItemStack stack) {
@@ -173,7 +173,7 @@ public class CompactingUpgradeWrapper extends UpgradeWrapperBase<CompactingUpgra
 	}
 
 	public void setCompactNonUncraftable(boolean shouldCompactNonUncraftable) {
-		upgrade.set(ModCoreDataComponents.COMPACT_NON_UNCRAFTABLE, shouldCompactNonUncraftable);
+		upgrade.set(ModCoreDataComponents.COMPACT_NON_UNCRAFTABLE.get(), shouldCompactNonUncraftable);
 		save();
 	}
 
@@ -187,12 +187,12 @@ public class CompactingUpgradeWrapper extends UpgradeWrapperBase<CompactingUpgra
 	}
 
 	public void setShouldWorkdInGUI(boolean shouldWorkdInGUI) {
-		upgrade.set(ModCoreDataComponents.SHOULD_WORK_IN_GUI, shouldWorkdInGUI);
+		upgrade.set(ModCoreDataComponents.SHOULD_WORK_IN_GUI.get(), shouldWorkdInGUI);
 		save();
 	}
 
 	public boolean shouldWorkInGUI() {
-		return upgrade.getOrDefault(ModCoreDataComponents.SHOULD_WORK_IN_GUI, false);
+		return upgrade.getOrDefault(ModCoreDataComponents.SHOULD_WORK_IN_GUI.get(), false);
 	}
 
 	@Override
@@ -205,7 +205,7 @@ public class CompactingUpgradeWrapper extends UpgradeWrapperBase<CompactingUpgra
 			return;
 		}
 
-		try (Transaction tx = Transaction.openRoot()) {
+		try (Transaction tx = Transaction.openOuter()) {
 			Set<Integer> slotsToCompactNow = new HashSet<>(slotsToCompact);
 			slotsToCompact.clear();
 			for (int slot : slotsToCompactNow) {
@@ -226,7 +226,7 @@ public class CompactingUpgradeWrapper extends UpgradeWrapperBase<CompactingUpgra
 		ItemStack slotStack = inventoryHandler.getStackInSlot(slot);
 
 		if (slotStack.isEmpty() || !filterLogic.matchesFilter(slotStack)
-				|| slotStack.getCount() < inventoryHandler.getCapacityAsLong(slot, ItemResource.of(slotStack))) {
+				|| slotStack.getCount() < inventoryHandler.getCapacityAsLong(slot, ItemVariant.of(slotStack))) {
 			return;
 		}
 
@@ -240,8 +240,8 @@ public class CompactingUpgradeWrapper extends UpgradeWrapperBase<CompactingUpgra
 						? Collections.emptyList()
 						: compactingResult.getRemainingItems().stream().map(ItemStack::copy).toList();
 
-				try (Transaction tx = Transaction.openRoot()) {
-					if (inventoryHandler.insert(ItemResource.of(resultCopy), resultCopy.getCount(), tx) != resultCopy.getCount()
+				try (Transaction tx = Transaction.openOuter()) {
+					if (inventoryHandler.insert(ItemVariant.of(resultCopy), resultCopy.getCount(), tx) != resultCopy.getCount()
 							|| !InventoryHelper.insertIntoInventory(remainingItemsCopy, inventoryHandler, tx).isEmpty()) {
 						fullSlotsToCompactLater.put(resultCopy.getItem(), slot);
 					}

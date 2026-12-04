@@ -13,6 +13,7 @@
     "main": ["net.p3pp3rf1y.sophisticatedcore.SophisticatedCoreFabric"],
     "client": ["net.p3pp3rf1y.sophisticatedcore.client.SophisticatedCoreFabricClient"]
   },
+  "accessWidener": "sophisticatedcore.classtweaker",
   "mixins": ["sophisticatedcore.mixins.json"],
   "depends": {
     "fabricloader": ">=${loader_version}",

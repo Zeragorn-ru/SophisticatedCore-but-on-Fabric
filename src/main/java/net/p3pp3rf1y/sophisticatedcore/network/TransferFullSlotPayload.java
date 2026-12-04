@@ -7,7 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
 
@@ -21,7 +21,7 @@ public record TransferFullSlotPayload(int slotId) implements CustomPacketPayload
 		return TYPE;
 	}
 
-	public static void handlePayload(TransferFullSlotPayload payload, IPayloadContext context) {
+	public static void handlePayload(TransferFullSlotPayload payload, ServerPlayNetworking.Context context) {
 		Player player = context.player();
 		if (!(player.containerMenu instanceof StorageContainerMenuBase<?> storageContainer) || !storageContainer.isStorageInventorySlot(payload.slotId)) {
 			return;

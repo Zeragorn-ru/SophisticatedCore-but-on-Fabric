@@ -10,7 +10,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.CraftingContainerRecipeTransferHandlerServer;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.SlotTransfer;
@@ -31,7 +31,7 @@ public record JeiTransferRecipePayload(ResourceKey<Recipe<?>> recipeId, Identifi
 		return TYPE;
 	}
 
-	public static void handlePayload(JeiTransferRecipePayload payload, IPayloadContext context) {
+	public static void handlePayload(JeiTransferRecipePayload payload, ServerPlayNetworking.Context context) {
 		RecipeType<?> recipeType = BuiltInRegistries.RECIPE_TYPE.getValue(payload.recipeTypeId);
 		if (recipeType == null) {
 			return;

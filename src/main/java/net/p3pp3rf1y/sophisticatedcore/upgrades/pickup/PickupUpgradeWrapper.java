@@ -2,8 +2,8 @@ package net.p3pp3rf1y.sophisticatedcore.upgrades.pickup;
 
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
@@ -27,12 +27,12 @@ public class PickupUpgradeWrapper extends UpgradeWrapperBase<PickupUpgradeWrappe
 	}
 
 	@Override
-	public int pickup(Level level, ItemResource resource, int amount, TransactionContext tx) {
+	public int pickup(Level level, ItemVariant resource, int amount, TransactionContext tx) {
 		if (!filterLogic.matchesFilter(resource)) {
 			return 0;
 		}
 
-		return storageWrapper.getInventoryForUpgradeProcessing().insert(resource, amount, tx);
+		return (int) storageWrapper.getInventoryForUpgradeProcessing().insert(resource, amount, tx);
 	}
 
 	@Override

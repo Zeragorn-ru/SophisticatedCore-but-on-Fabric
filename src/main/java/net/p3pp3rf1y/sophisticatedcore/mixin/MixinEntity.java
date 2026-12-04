@@ -1,19 +1,8 @@
 package net.p3pp3rf1y.sophisticatedcore.mixin;
 
-import net.minecraft.world.entity.Entity;
-import net.neoforged.neoforge.attachment.AttachmentType;
-import net.p3pp3rf1y.sophisticatedcore.util.CoreFakePlayer;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-@Mixin(Entity.class)
+// TODO(port): NeoForge attachment syncing (Entity.syncData(AttachmentType)) has no Fabric equivalent. This mixin skipped attachment sync for CoreFakePlayer.
+// Not registered in sophisticatedcore.mixins.json; revisit when CoreFakePlayer attachment usage is ported to Fabric data attachments.
 public class MixinEntity {
-	@Inject(method = "syncData", at = @At("HEAD"), cancellable = true)
-	private void skipSyncForCoreFakePlayer(AttachmentType<?> type, CallbackInfo ci) {
-		if ((Object) this instanceof CoreFakePlayer) {
-			ci.cancel();
-		}
+	private MixinEntity() {
 	}
 }

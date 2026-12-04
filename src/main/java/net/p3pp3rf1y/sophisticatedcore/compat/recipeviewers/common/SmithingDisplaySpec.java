@@ -8,7 +8,6 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.SmithingRecipe;
 import net.minecraft.world.item.crafting.SmithingTransformRecipe;
-import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
 
 import java.util.List;
 import java.util.Optional;
@@ -64,7 +63,7 @@ public record SmithingDisplaySpec(Identifier id, Optional<Ingredient> template, 
 	public RecipeHolder<SmithingRecipe> recipeHolder(SmithingDisplayVariant variant) {
 		Ingredient base = variant.base().getComponentsPatch().isEmpty()
 				? Ingredient.of(variant.base().getItem())
-				: DataComponentIngredient.of(false, variant.base());
+				: ComponentIngredients.of(variant.base());
 		return new RecipeHolder<>(ClientRecipeHelper.recipeKey(id),
 				new SmithingTransformRecipe(new Recipe.CommonInfo(true), template, base, addition, ItemStackTemplate.fromNonEmptyStack(variant.result())));
 	}

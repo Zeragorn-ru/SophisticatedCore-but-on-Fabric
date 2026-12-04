@@ -2,8 +2,8 @@ package net.p3pp3rf1y.sophisticatedcore.util;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.neoforge.common.ModConfigSpec;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.p3pp3rf1y.sophisticatedcore.Config.ModConfigSpec;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SortBy;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
@@ -53,7 +53,7 @@ public class NoopStorageWrapper implements IStorageWrapper {
 			inventoryHandler = new InventoryHandler(0, this, new ContainerContents(), () -> {
 			}, 64, new StackUpgradeConfig(new ModConfigSpec.Builder())) {
 				@Override
-				protected boolean isAllowed(ItemResource resource) {
+				protected boolean isAllowed(ItemVariant resource) {
 					return true;
 				}
 			};

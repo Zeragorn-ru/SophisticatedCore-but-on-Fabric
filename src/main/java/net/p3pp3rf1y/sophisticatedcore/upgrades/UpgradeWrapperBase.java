@@ -46,12 +46,12 @@ public abstract class UpgradeWrapperBase<W extends IUpgradeWrapper, T extends Up
 
 	@Override
 	public boolean isEnabled() {
-		return upgrade.getOrDefault(ModCoreDataComponents.ENABLED, true);
+		return upgrade.getOrDefault(ModCoreDataComponents.ENABLED.get(), true);
 	}
 
 	@Override
 	public void setEnabled(boolean enabled) {
-		upgrade.set(ModCoreDataComponents.ENABLED, enabled);
+		upgrade.set(ModCoreDataComponents.ENABLED.get(), enabled);
 		save();
 		storageWrapper.getUpgradeHandler().refreshWrappersThatImplementAndTypeWrappers();
 	}
