@@ -2,6 +2,7 @@ package net.p3pp3rf1y.sophisticatedcore.linkedstorage;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -28,10 +29,10 @@ public class LinkedStorageGroupsSavedData extends SavedData {
 							.forGetter(LinkedStorageGroupsSavedData::serializeActivePendingClaims))
 			.apply(instance, LinkedStorageGroupsSavedData::fromSerializedData));
 	private static final SavedDataType<LinkedStorageGroupsSavedData> TYPE = new SavedDataType<>(
-			Identifier.fromNamespaceAndPath(SophisticatedCore.MOD_ID, "linked_storage_groups"), LinkedStorageGroupsSavedData::new, CODEC);
+			Identifier.fromNamespaceAndPath(SophisticatedCore.MOD_ID, "linked_storage_groups"), LinkedStorageGroupsSavedData::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 	private static final SavedDataType<LinkedStorageGroupsSavedData> LEGACY_TYPE = new SavedDataType<>(
 			Identifier.fromNamespaceAndPath(SophisticatedCore.MOD_ID, SophisticatedCore.MOD_ID + "_linked_storage_groups"), LinkedStorageGroupsSavedData::new,
-			CODEC);
+			CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 
 	private final Map<UUID, LinkedStorageGroupRecord> groups;
 	private final Map<UUID, ActivePendingCraftClaim> activePendingClaims;

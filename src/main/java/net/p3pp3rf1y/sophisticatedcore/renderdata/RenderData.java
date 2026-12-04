@@ -14,8 +14,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidStackTemplate;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.cooking.CookingUpgradeClientData;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox.JukeboxUpgradeClientData;
@@ -309,21 +309,23 @@ public final class RenderData {
 		}
 	}
 
-	public record TankRenderData(@Nullable FluidStackTemplate fluidStack, float fillRatio) {
+	public record TankRenderData(@Nullable ResourceAmount<FluidVariant> fluidStack, float fillRatio) {
 		public static final Codec<TankRenderData> CODEC = RecordCodecBuilder.create(inst -> inst
-				.group(FluidStackTemplate.CODEC.optionalFieldOf("fluid").forGetter(data -> Optional.ofNullable(data.fluidStack())),
+				.group(NBTHelper.FLUID_AMOUNT_CODEC.optionalFieldOf("fluid").forGetter(data -> Optional.ofNullable(data.fluidStack())),
 						Codec.FLOAT.fieldOf("fillRatio").forGetter(TankRenderData::fillRatio))
 				.apply(inst, (fluid, ratio) -> new TankRenderData(fluid.orElse(null), ratio)));
 
+		private static final StreamCodec<RegistryFriendlyByteBuf, ResourceAmount<FluidVariant>> FLUID_STREAM_CODEC = StreamCodec.composite(
+				FluidVariant.PACKET_CODEC, ResourceAmount::resource, ByteBufCodecs.VAR_LONG, ResourceAmount::amount, ResourceAmount::new);
+
 		public static final StreamCodec<RegistryFriendlyByteBuf, TankRenderData> STREAM_CODEC = StreamCodec.composite(
-				ByteBufCodecs.optional(FluidStackTemplate.STREAM_CODEC), data -> Optional.ofNullable(data.fluidStack()), ByteBufCodecs.FLOAT,
+				ByteBufCodecs.optional(FLUID_STREAM_CODEC), data -> Optional.ofNullable(data.fluidStack()), ByteBufCodecs.FLOAT,
 				TankRenderData::fillRatio, (fluid, ratio) -> new TankRenderData(fluid.orElse(null), ratio));
 
-		public TankRenderData(FluidStack fluidStack, float fillRatio) {
-			this(fluidStack.isEmpty() ? null : FluidStackTemplate.fromNonEmptyStack(fluidStack), fillRatio);
-		}
-
 		public TankRenderData {
+			if (fluidStack != null && fluidStack.resource().isBlank()) {
+				fluidStack = null;
+			}
 			fillRatio = Math.max(0f, Math.min(1f, fillRatio));
 		}
 
@@ -331,11 +333,7 @@ public final class RenderData {
 			return this;
 		}
 
-		public Optional<FluidStack> getFluid() {
-			return Optional.ofNullable(fluidStack).map(FluidStackTemplate::create);
-		}
-
-		public Optional<FluidStackTemplate> fluidTemplate() {
+		public Optional<ResourceAmount<FluidVariant>> getFluid() {
 			return Optional.ofNullable(fluidStack);
 		}
 	}
@@ -431,9 +429,9 @@ public final class RenderData {
 		}
 	}
 
-	private record LegacyTankRenderData(FluidStack fluidStack, float fillRatio) {
+	private record LegacyTankRenderData(ResourceAmount<FluidVariant> fluidStack, float fillRatio) {
 		private static final Codec<LegacyTankRenderData> CODEC = RecordCodecBuilder
-				.create(inst -> inst.group(FluidStack.CODEC.optionalFieldOf("fluid", FluidStack.EMPTY).forGetter(LegacyTankRenderData::fluidStack),
+				.create(inst -> inst.group(NBTHelper.FLUID_AMOUNT_CODEC.optionalFieldOf("fluid", new ResourceAmount<>(FluidVariant.blank(), 0L)).forGetter(LegacyTankRenderData::fluidStack),
 						Codec.FLOAT.fieldOf("fillRatio").forGetter(LegacyTankRenderData::fillRatio)).apply(inst, LegacyTankRenderData::new));
 
 		private TankRenderData toCurrent() {
@@ -506,13 +504,13 @@ public final class RenderData {
 
 		public static TankRenderData legacyDeserializeTank(CompoundTag tag) {
 			if (tag.contains(FLUID_TAG)) {
-				FluidStack fluidStack = NBTHelper.deserializeFluidFromTag(tag.getCompoundOrEmpty(FLUID_TAG)).orElse(FluidStack.EMPTY);
-				if (!fluidStack.isEmpty()) {
+				ResourceAmount<FluidVariant> fluidStack = NBTHelper.deserializeFluidFromTag(tag.getCompoundOrEmpty(FLUID_TAG)).orElse(null);
+				if (fluidStack != null && !fluidStack.resource().isBlank()) {
 					return new TankRenderData(fluidStack, tag.getFloatOr(FILL_RATIO_TAG, 0));
 				}
 			}
 
-			return new TankRenderData((FluidStackTemplate) null, tag.getFloatOr(FILL_RATIO_TAG, 0));
+			return new TankRenderData(null, tag.getFloatOr(FILL_RATIO_TAG, 0));
 		}
 
 		public static DisplayData legacyDeserializeItemDisplay(CompoundTag tag) {

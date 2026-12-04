@@ -23,7 +23,7 @@ import java.util.Map;
  * {@link #onContentsChanged(int, ItemStack)} is raised for each changed slot when the outermost transaction commits
  * (or immediately for {@link #set(int, ItemVariant, int)}).
  */
-public class ItemStacksResourceHandler implements SlottedStorage<ItemVariant> {
+public class ItemStacksResourceHandler implements IIndexedItemHandler {
 	protected NonNullList<ItemStack> stacks;
 	private final Map<Integer, ItemStack> pendingChangedSlots = new LinkedHashMap<>();
 	private final StacksJournal journal = new StacksJournal();

@@ -1,5 +1,11 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.tank;
 
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
+import net.p3pp3rf1y.sophisticatedcore.inventory.IIndexedItemHandler;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
@@ -252,7 +258,7 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 		}
 	}
 
-	public class TankComponentItemHandler {
+	public class TankComponentItemHandler implements IIndexedItemHandler {
 		private NonNullList<ItemStack> stacks;
 		private ItemContainerContents componentContents;
 
@@ -267,6 +273,7 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 			return initialStacks;
 		}
 
+		@Override
 		public int size() {
 			return stacks.size();
 		}
@@ -275,6 +282,7 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 			return resource.toStack().getMaxStackSize();
 		}
 
+		@Override
 		public long insert(int index, ItemVariant resource, long amount, TransactionContext tx) {
 			Objects.checkIndex(index, size());
 			StoragePreconditions.notBlankNotNegative(resource, amount);
@@ -293,6 +301,7 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 			return 0;
 		}
 
+		@Override
 		public long extract(int index, ItemVariant resource, long amount, TransactionContext tx) {
 			Objects.checkIndex(index, size());
 			StoragePreconditions.notBlankNotNegative(resource, amount);
@@ -311,7 +320,8 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 			return 0;
 		}
 
-		public void set(int index, ItemVariant resource, long amount) {
+		@Override
+		public void set(int index, ItemVariant resource, int amount) {
 			StoragePreconditions.notNegative(amount);
 			if (resource.isBlank() && amount > 0) {
 				throw new IllegalArgumentException("Resource is empty but the amount is positive: " + amount);
@@ -320,8 +330,101 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 			setStackInSlot(index, resource.toStack((int) amount));
 		}
 
+		@Override
 		public boolean isValid(int index, ItemVariant resource) {
 			return containers.isItemValid(index, resource.toStack());
+		}
+
+
+		@Override
+		public int getSlotCount() {
+			return size();
+		}
+
+		@Override
+		public SingleSlotStorage<ItemVariant> getSlot(int slot) {
+			return new SlotView(slot);
+		}
+
+		@Override
+		public Iterator<StorageView<ItemVariant>> iterator() {
+			List<StorageView<ItemVariant>> views = new ArrayList<>(size());
+			for (int slot = 0; slot < size(); slot++) {
+				views.add(getSlot(slot));
+			}
+			return views.iterator();
+		}
+
+		@Override
+		public ItemVariant getResource(int index) {
+			ItemStack stack = stacks.get(index);
+			return stack.isEmpty() ? ItemVariant.blank() : ItemVariant.of(stack);
+		}
+
+		@Override
+		public long getAmountAsLong(int index) {
+			return stacks.get(index).getCount();
+		}
+
+		@Override
+		public long getCapacityAsLong(int index, ItemVariant resource) {
+			return getCapacity(index, resource);
+		}
+
+		@Override
+		public long insert(ItemVariant resource, long amount, TransactionContext tx) {
+			long moved = 0;
+			for (int slot = 0; slot < size() && moved < amount; slot++) {
+				moved += insert(slot, resource, amount - moved, tx);
+			}
+			return moved;
+		}
+
+		@Override
+		public long extract(ItemVariant resource, long amount, TransactionContext tx) {
+			long moved = 0;
+			for (int slot = 0; slot < size() && moved < amount; slot++) {
+				moved += extract(slot, resource, amount - moved, tx);
+			}
+			return moved;
+		}
+
+		private class SlotView implements SingleSlotStorage<ItemVariant> {
+			private final int slot;
+
+			private SlotView(int slot) {
+				this.slot = slot;
+			}
+
+			@Override
+			public long insert(ItemVariant resource, long maxAmount, TransactionContext tx) {
+				return TankComponentItemHandler.this.insert(slot, resource, maxAmount, tx);
+			}
+
+			@Override
+			public long extract(ItemVariant resource, long maxAmount, TransactionContext tx) {
+				return TankComponentItemHandler.this.extract(slot, resource, maxAmount, tx);
+			}
+
+			@Override
+			public boolean isResourceBlank() {
+				return getResource().isBlank();
+			}
+
+			@Override
+			public ItemVariant getResource() {
+				return TankComponentItemHandler.this.getResource(slot);
+			}
+
+			@Override
+			public long getAmount() {
+				return getAmountAsLong(slot);
+			}
+
+			@Override
+			public long getCapacity() {
+				return getCapacityAsLong(slot, getResource());
+			}
 		}
 
 		public ItemStack getStackInSlot(int slot) {

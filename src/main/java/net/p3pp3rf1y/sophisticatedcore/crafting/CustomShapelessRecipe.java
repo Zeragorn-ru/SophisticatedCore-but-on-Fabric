@@ -8,7 +8,6 @@ import net.minecraft.world.item.crafting.display.RecipeDisplay;
 import net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay;
 import net.minecraft.world.item.crafting.display.SlotDisplay;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.common.util.RecipeMatcher;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -28,7 +27,7 @@ public abstract class CustomShapelessRecipe implements CraftingRecipe {
 		this.category = category;
 		this.result = result;
 		this.ingredients = ingredients;
-		isSimple = ingredients.stream().allMatch(Ingredient::isSimple);
+		isSimple = ingredients.stream().noneMatch(Ingredient::requiresTesting);
 	}
 
 	public String group() {
@@ -63,7 +62,7 @@ public abstract class CustomShapelessRecipe implements CraftingRecipe {
 				}
 			}
 
-			return RecipeMatcher.findMatches(nonEmptyItems, ingredients) != null;
+			return canMatchAll(nonEmptyItems, ingredients);
 		} else {
 			return craftingInput.size() == 1 && ingredients.size() == 1
 					? ingredients.getFirst().test(craftingInput.getItem(0))
@@ -82,5 +81,32 @@ public abstract class CustomShapelessRecipe implements CraftingRecipe {
 	public List<RecipeDisplay> display() {
 		return List.of(new ShapelessCraftingRecipeDisplay(ingredients.stream().map(Ingredient::display).toList(), new SlotDisplay.ItemStackSlotDisplay(result),
 				new SlotDisplay.ItemSlotDisplay(Items.CRAFTING_TABLE)));
+	}
+
+	private static boolean canMatchAll(List<ItemStack> items, List<Ingredient> tests) {
+		if (items.size() != tests.size()) {
+			return false;
+		}
+		int[] assigned = new int[tests.size()];
+		java.util.Arrays.fill(assigned, -1);
+		for (int i = 0; i < items.size(); i++) {
+			if (!tryAssign(i, items, tests, assigned, new boolean[tests.size()])) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static boolean tryAssign(int item, List<ItemStack> items, List<Ingredient> tests, int[] assigned, boolean[] visited) {
+		for (int t = 0; t < tests.size(); t++) {
+			if (!visited[t] && tests.get(t).test(items.get(item))) {
+				visited[t] = true;
+				if (assigned[t] < 0 || tryAssign(assigned[t], items, tests, assigned, visited)) {
+					assigned[t] = item;
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 }

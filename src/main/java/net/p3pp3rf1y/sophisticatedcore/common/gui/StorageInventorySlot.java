@@ -2,7 +2,7 @@ package net.p3pp3rf1y.sophisticatedcore.common.gui;
 
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.p3pp3rf1y.sophisticatedcore.api.ISlotChangeResponseUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
@@ -44,7 +44,7 @@ public class StorageInventorySlot extends SlotSuppliedHandler {
 
 	@Override
 	public int getMaxStackSize(ItemStack stack) {
-		return storageWrapper.getInventoryHandler().getCapacityAsInt(slotIndex, ItemResource.of(stack));
+		return storageWrapper.getInventoryHandler().getCapacityAsInt(slotIndex, ItemVariant.of(stack));
 	}
 
 	@Override

@@ -32,7 +32,6 @@ public class SophisticatedMenuProvider implements MenuProvider {
 		return this.menuConstructor.createMenu(containerId, playerInventory, player);
 	}
 
-	@Override
 	public boolean shouldTriggerClientSideContainerClosingOnOpen() {
 		return triggerClientSideContainerClosingOnOpen;
 	}

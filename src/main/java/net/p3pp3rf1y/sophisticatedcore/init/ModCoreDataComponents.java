@@ -1,11 +1,16 @@
 package net.p3pp3rf1y.sophisticatedcore.init;
 
 import com.mojang.serialization.Codec;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.p3pp3rf1y.sophisticatedcore.util.NBTHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.crafting.Recipe;
@@ -221,7 +226,16 @@ public class ModCoreDataComponents {
 			() -> new DataComponentType.Builder<ItemContainerContents>().persistent(CodecHelper.LENIENT_ITEM_CONTAINER_CONTENTS_CODEC)
 					.networkSynchronized(ItemContainerContents.STREAM_CODEC).cacheEncoding().build());
 
-	// TODO(port): FLUID_FILTERS and FLUID_CONTENTS (SimpleFluidContent, NeoForge fluid) removed; re-add with a Fabric FluidVariant based content type.
+	private static final StreamCodec<RegistryFriendlyByteBuf, ResourceAmount<FluidVariant>> FLUID_AMOUNT_STREAM_CODEC = StreamCodec.composite(
+			FluidVariant.PACKET_CODEC, ResourceAmount::resource, ByteBufCodecs.VAR_LONG, ResourceAmount::amount, ResourceAmount::new);
+
+	public static final Supplier<DataComponentType<List<ResourceAmount<FluidVariant>>>> FLUID_FILTERS = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "fluid_filters",
+			() -> new DataComponentType.Builder<List<ResourceAmount<FluidVariant>>>().persistent(NBTHelper.FLUID_AMOUNT_CODEC.listOf())
+					.networkSynchronized(FLUID_AMOUNT_STREAM_CODEC.apply(ByteBufCodecs.list())).build());
+
+	public static final Supplier<DataComponentType<ResourceAmount<FluidVariant>>> FLUID_CONTENTS = ModRegistration.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "fluid_contents",
+			() -> new DataComponentType.Builder<ResourceAmount<FluidVariant>>().persistent(NBTHelper.FLUID_AMOUNT_CODEC).networkSynchronized(FLUID_AMOUNT_STREAM_CODEC).build());
+
 	public static void register() {
 		// TODO(port): render_info_tag alias for render_data was a NeoForge DeferredRegister alias; Fabric registries have no alias API, re-add if old saves need it.
 	}

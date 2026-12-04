@@ -9,7 +9,7 @@ public class SophisticatedCoreFabricClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ModPayloads.registerClientReceivers();
-		ClientEventHandler.registerHandlers();
+		ClientEventHandler.register();
 		ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> RecipeHelper.setLevel(level));
 	}
 }

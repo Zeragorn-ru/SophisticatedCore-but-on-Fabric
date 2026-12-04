@@ -146,7 +146,7 @@ public class ShapeBasedRecipeBuilder implements RecipeBuilder {
 				ShapedRecipePattern.of(key, rows), resultTemplate);
 		HoldingRecipeOutput holdingRecipeOutput = new HoldingRecipeOutput(recipeOutput.advancement());
 		holdingRecipeOutput.accept(id, compose, advancementBuilder.build(recipeOutput, id, category));
-		recipeOutput.withConditions(new ItemEnabledCondition(result)).accept(id, factory.apply(compose), holdingRecipeOutput.getAdvancementHolder(),
-				holdingRecipeOutput.getConditions());
+		// TODO(port): ItemEnabledCondition(result) cannot be attached through Fabric RecipeOutput; needs datagen condition support
+		recipeOutput.accept(id, factory.apply(compose), holdingRecipeOutput.getAdvancementHolder());
 	}
 }

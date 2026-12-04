@@ -241,7 +241,7 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 	protected void extractSlot(GuiGraphicsExtractor guiGraphics, Slot slot, int mouseX, int mouseY) {
 		ItemStack itemstack = slot.getItem() != ItemStack.EMPTY
 				? slot.getItem()
-				: settingsTabControl.getSlotStackDisplayOverride(slot.getSlotIndex(), isTemplateLoadHovered());
+				: settingsTabControl.getSlotStackDisplayOverride(slot.getContainerSlot(), isTemplateLoadHovered());
 
 		if (!settingsTabControl.extractGuiItem(guiGraphics, itemstack, slot, isTemplateLoadHovered())) {
 			if (!getMenu().getSlotFilterItem(slot.index).isEmpty()) {
@@ -314,7 +314,7 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 
 	@Nullable
 	@Override
-	protected Slot getHoveredSlot(double mouseX, double mouseY) {
+	public Slot getHoveredSlot(double mouseX, double mouseY) {
 		for (int i = 0; i < menu.ghostSlots.size(); ++i) {
 			Slot slot = menu.ghostSlots.get(i);
 			if (isHovering(slot, mouseX, mouseY) && slot.isActive()) {
@@ -423,7 +423,7 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 			return true;
 		} else {
 			InputConstants.Key mouseKey = InputConstants.Type.MOUSE.getOrCreate(event.button());
-			boolean flag = this.minecraft.options.keyPickItem.isActiveAndMatches(mouseKey);
+			boolean flag = this.minecraft.options.keyPickItem.matches(mouseKey);
 			Slot slot = this.getHoveredSlot(event.x(), event.y());
 			this.doubleclick = this.lastClickSlot == slot && doubleClicked;
 			this.skipNextRelease = false;
@@ -448,7 +448,7 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 
 				if (k != -1 && !this.isQuickCrafting) {
 					if (this.menu.getCarried().isEmpty()) {
-						if (this.minecraft.options.keyPickItem.isActiveAndMatches(mouseKey)) {
+						if (this.minecraft.options.keyPickItem.matches(mouseKey)) {
 							this.slotClicked(slot, k, event.button(), ContainerInput.CLONE);
 						} else {
 							boolean flag2 = k != -999 && event.hasShiftDown();
@@ -472,7 +472,7 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 							this.quickCraftingType = 0;
 						} else if (event.button() == 1) {
 							this.quickCraftingType = 1;
-						} else if (this.minecraft.options.keyPickItem.isActiveAndMatches(mouseKey)) {
+						} else if (this.minecraft.options.keyPickItem.matches(mouseKey)) {
 							this.quickCraftingType = 2;
 						}
 					}

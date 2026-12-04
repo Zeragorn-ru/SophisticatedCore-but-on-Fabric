@@ -1,6 +1,7 @@
 package net.p3pp3rf1y.sophisticatedcore.crafting;
 
 import com.mojang.datafixers.util.Pair;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
@@ -60,7 +61,7 @@ public abstract class StorageDyeRecipeBase extends CustomRecipe {
 
 				columnStorage = Pair.of(column, slotStack);
 			} else if (slotStack.is(ConventionalItemTags.DYES)) {
-				DyeColor dyeColor = DyeColor.getColor(slotStack);
+				DyeColor dyeColor = slotStack.get(DataComponents.DYE);
 				if (dyeColor == null) {
 					return ItemStack.EMPTY;
 				}

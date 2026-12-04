@@ -1081,7 +1081,7 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 
 	private void tryQuickMoveSlot(int button, Slot slot, Slot slot2) {
 		// noinspection ConstantConditions - by this point minecraft isn't null
-		if (slot2.mayPickup(minecraft.player) && slot2.hasItem() && slot2.isSameInventory(slot)) {
+		if (slot2.mayPickup(minecraft.player) && slot2.hasItem() && slot2.container == slot.container) {
 			ItemStack slotItem = slot2.getItem();
 			if (ItemStack.isSameItemSameComponents(lastQuickMoved, slotItem)) {
 				if (menu.isStorageInventorySlot(slot2.index) && slotItem.getCount() > slotItem.getMaxStackSize()) {
@@ -1389,7 +1389,7 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 	}
 
 	@Override
-	protected void recalculateQuickCraftRemaining() {
+	public void recalculateQuickCraftRemaining() {
 		ItemStack carriedStack = getMenu().getCarried();
 		if (!carriedStack.isEmpty() && isQuickCrafting) {
 			if (quickCraftingType == 2) {
@@ -1507,7 +1507,7 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 	}
 
 	@Override
-	protected boolean isHovering(Slot slot, double mouseX, double mouseY) {
+	public boolean isHovering(Slot slot, double mouseX, double mouseY) {
 		if (modalOverlay != null) {
 			return false;
 		}

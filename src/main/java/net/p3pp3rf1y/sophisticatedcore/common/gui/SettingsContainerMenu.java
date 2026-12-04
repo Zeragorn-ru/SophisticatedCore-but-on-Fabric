@@ -14,9 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
+import net.p3pp3rf1y.sophisticatedcore.inventory.IIndexedItemHandler;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.network.SyncAdditionalSlotInfoPayload;
@@ -306,17 +304,16 @@ public abstract class SettingsContainerMenu<S extends IStorageWrapper> extends A
 		return false;
 	}
 
-	private class ViewOnlyStorageInventorySlot extends ResourceHandlerSlot {
+	private class ViewOnlyStorageInventorySlot extends SlotSuppliedHandler {
 		private final int slotIndex;
 
-		public ViewOnlyStorageInventorySlot(ResourceHandler<ItemResource> inventoryHandler, int slotIndex) {
-			super(inventoryHandler, (index, resource, amount) -> {
-				/* noop */}, slotIndex, 0, 0);
+		public ViewOnlyStorageInventorySlot(IIndexedItemHandler inventoryHandler, int slotIndex) {
+			super(() -> inventoryHandler, slotIndex, 0, 0);
 			this.slotIndex = slotIndex;
 		}
 
 		@Override
-		public int getSlotIndex() {
+		public int getContainerSlot() {
 			return slotIndex;
 		}
 
@@ -328,9 +325,9 @@ public abstract class SettingsContainerMenu<S extends IStorageWrapper> extends A
 		@Nullable
 		@Override
 		public Identifier getNoItemIcon() {
-			return inaccessibleSlots.contains(getSlotIndex()) && !inaccessibleSlotsWithoutOverlay.contains(getSlotIndex())
+			return inaccessibleSlots.contains(getContainerSlot()) && !inaccessibleSlotsWithoutOverlay.contains(getContainerSlot())
 					? StorageContainerMenuBase.INACCESSIBLE_SLOT_BACKGROUND
-					: emptySlotIcons.getOrDefault(getSlotIndex(), null);
+					: emptySlotIcons.getOrDefault(getContainerSlot(), null);
 		}
 	}
 

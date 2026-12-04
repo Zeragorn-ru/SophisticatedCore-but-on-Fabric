@@ -135,7 +135,7 @@ public class NBTHelper {
 	}
 
 	// TODO(port): NeoForge stored FluidStack.OPTIONAL_CODEC ({FluidName, Amount, ...}); this is a new layout for FluidVariant plus droplet amount.
-	private static final Codec<ResourceAmount<FluidVariant>> FLUID_AMOUNT_CODEC = RecordCodecBuilder.create(instance -> instance
+	public static final Codec<ResourceAmount<FluidVariant>> FLUID_AMOUNT_CODEC = RecordCodecBuilder.create(instance -> instance
 			.group(FluidVariant.CODEC.fieldOf("fluid").forGetter(ResourceAmount::resource),
 					Codec.LONG.fieldOf("amount").forGetter(ResourceAmount::amount))
 			.apply(instance, (fluid, amount) -> new ResourceAmount<>(fluid, amount)));

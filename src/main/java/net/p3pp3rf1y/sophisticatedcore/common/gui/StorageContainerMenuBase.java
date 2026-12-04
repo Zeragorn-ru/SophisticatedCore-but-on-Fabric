@@ -3,6 +3,8 @@ package net.p3pp3rf1y.sophisticatedcore.common.gui;
 import com.google.common.base.Suppliers;
 import com.google.common.collect.Lists;
 import it.unimi.dsi.fastutil.ints.IntComparators;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.NonNullList;
@@ -23,14 +25,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.neoforged.neoforge.common.CommonHooks;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
-import net.neoforged.neoforge.world.inventory.StackCopySlot;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.api.InventoryLayout;
@@ -39,6 +35,7 @@ import net.p3pp3rf1y.sophisticatedcore.api.InventoryLayoutFitter;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.TranslationHelper;
 import net.p3pp3rf1y.sophisticatedcore.crafting.EnderLinkerEndpointRecipe;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
+import net.p3pp3rf1y.sophisticatedcore.inventory.IIndexedItemHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.ILinkedStorageEndpointProvider;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageGroupsSavedData;
@@ -57,8 +54,6 @@ import org.jspecify.annotations.Nullable;
 
 import javax.annotation.Nonnull;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -75,7 +70,6 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 	protected static final String OPEN_TAB_ID_TAG = "openTabId";
 	protected static final String SORT_BY_TAG = "sortBy";
 	private static final String SEARCH_PHRASE_TAG = "searchPhrase";
-	private static final Method ON_SWAP_CRAFT = ObfuscationReflectionHelper.findMethod(Slot.class, "onSwapCraft", int.class);
 	public final NonNullList<ItemStack> lastUpgradeSlots = NonNullList.create();
 	public final List<Slot> upgradeSlots = Lists.newArrayList();
 	public final NonNullList<RemoteSlot> remoteUpgradeSlots = NonNullList.create();
@@ -1094,7 +1088,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 			if (inventoryHandler.isInfinite(slot)) {
 				infiniteSlots.add(slot);
 			}
-			ItemResource itemResource = inventoryHandler.getResource(slot);
+			ItemVariant itemResource = inventoryHandler.getResource(slot);
 			int stackLimit = inventoryHandler.getCapacityAsInt(slot, itemResource);
 			if (stackLimit != inventoryHandler.getBaseCapacity(itemResource)) {
 				slotLimitOverrides.put(slot, stackLimit);
@@ -1176,11 +1170,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 	}
 
 	private void onSwapCraft(Slot slot, int numItemsCrafted) {
-		try {
-			ON_SWAP_CRAFT.invoke(slot, numItemsCrafted);
-		} catch (IllegalAccessException | InvocationTargetException e) {
-			SophisticatedCore.LOGGER.error("Error invoking onSwapCraft method in Slot class", e);
-		}
+		slot.onSwapCraft(numItemsCrafted);
 	}
 
 	public static int getQuickCraftPlaceCount(Slot slot, int quickCraftSlotsSize, int quickCraftingType, ItemStack carriedStack) {
@@ -1199,7 +1189,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 	@SuppressWarnings("java:S3776")
 	// complexity here is brutal, but it's something that's in vanilla and need to keep this as close to it as possible for easier ports
 	@Override
-	protected void doClick(int slotId, int dragType, ContainerInput clickType, Player player) {
+	public void doClick(int slotId, int dragType, ContainerInput clickType, Player player) {
 		if (slotId >= getTotalSlotsNumber()) {
 			return;
 		}
@@ -1319,12 +1309,8 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 				ItemStack slotStack = slot7.getItem();
 				ItemStack carriedStack = getCarried();
 				player.updateTutorialInventoryAction(carriedStack, slotStack, clickaction);
-				var itemStackedOnEvent = CommonHooks.onItemStackedOn(carriedStack, slotStack, slot7, clickaction, player,
-						SlotAccess.of(this::getCarried, this::setCarried));
-				if (itemStackedOnEvent.isCanceled() && itemStackedOnEvent.getCancellationResult()) {
-					return;
-				}
-				boolean itemBehaviorHandled = !itemStackedOnEvent.isCanceled() && (carriedStack.overrideStackedOnOther(slot7, clickaction, player)
+				// TODO(port): NeoForge fired ItemStackedOnOtherEvent here (CommonHooks.onItemStackedOn); Fabric has no equivalent
+				boolean itemBehaviorHandled = (carriedStack.overrideStackedOnOther(slot7, clickaction, player)
 						|| slotStack.overrideOtherStackedOnMe(carriedStack, slot7, clickaction, player, SlotAccess.of(this::getCarried, this::setCarried)));
 				if (!itemBehaviorHandled) {
 					if (slotStack.isEmpty()) {
@@ -1947,7 +1933,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 
 		@Override
 		public boolean mayPlace(ItemStack stack) {
-			if (stack.isEmpty() || !getResourceHandler().isValid(slotIndex, ItemResource.of(stack))) {
+			if (stack.isEmpty() || !getResourceHandler().isValid(slotIndex, ItemVariant.of(stack))) {
 				return false;
 			}
 			UpgradeSlotChangeResult result;
@@ -1965,11 +1951,11 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 
 		@Override
 		public boolean mayPickup(Player player) {
-			ItemResource resource = getUpgradeHandler().getResource(slotIndex);
-			if (resource.isEmpty()) {
+			ItemVariant resource = getUpgradeHandler().getResource(slotIndex);
+			if (resource.isBlank()) {
 				return false;
 			}
-			try (Transaction tx = Transaction.openRoot()) {
+			try (Transaction tx = Transaction.openOuter()) {
 				if (getUpgradeHandler().extract(slotIndex, resource, 1, tx) != 1) {
 					return false;
 				}
@@ -1980,7 +1966,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 			if (result.successful() && upgradeContainers.containsKey(slotIndex)) {
 				Set<Integer> errorUpgradeSlots = upgradeContainers.get(slotIndex).getSlots().stream()
 						.filter(slot -> !(slot instanceof IFilterSlot) && shouldSlotItemBeDroppedFromStorage(slot))
-						.map(slot -> slot.getSlotIndex() + getNumberOfUpgradeSlots()).collect(Collectors.toSet());
+						.map(slot -> slot.getContainerSlot() + getNumberOfUpgradeSlots()).collect(Collectors.toSet());
 				if (!errorUpgradeSlots.isEmpty()) {
 					result = UpgradeSlotChangeResult.fail(TranslationHelper.INSTANCE.translError("remove.banned_item"), errorUpgradeSlots,
 							Collections.emptySet(), Collections.emptySet());
@@ -2005,7 +1991,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 		@Override
 		protected void setStackCopy(ItemStack stack) {
 			UpgradeHandler upgradeHandler = getUpgradeHandler();
-			boolean wasEmpty = upgradeHandler.getResource(slotIndex).isEmpty();
+			boolean wasEmpty = upgradeHandler.getResource(slotIndex).isBlank();
 
 			upgradeHandler.setStackInSlot(slotIndex, stack);
 
@@ -2059,15 +2045,15 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 
 		@Override
 		public int getMaxStackSize() {
-			return getUpgradeHandler().getCapacityAsInt(slotIndex, ItemResource.EMPTY);
+			return getUpgradeHandler().getCapacityAsInt(slotIndex, ItemVariant.blank());
 		}
 
 		@Override
 		public int getMaxStackSize(ItemStack stack) {
-			return getUpgradeHandler().getCapacityAsInt(slotIndex, ItemResource.of(stack));
+			return getUpgradeHandler().getCapacityAsInt(slotIndex, ItemVariant.of(stack));
 		}
 
-		public ResourceHandler<ItemResource> getResourceHandler() {
+		public IIndexedItemHandler getResourceHandler() {
 			return getUpgradeHandler();
 		}
 
@@ -2075,7 +2061,6 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 			return storageWrapper.getUpgradeHandler();
 		}
 
-		@Override
 		public boolean isSameInventory(Slot other) {
 			return other instanceof StorageContainerMenuBase<?>.StorageUpgradeSlot otherSlot && otherSlot.getResourceHandler() == getResourceHandler();
 		}

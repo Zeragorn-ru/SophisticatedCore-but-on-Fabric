@@ -65,3 +65,5 @@ accessible method net/minecraft/world/item/component/ItemContainerContents asSlo
 accessible field net/minecraft/world/entity/item/ItemEntity pickupDelay I
 accessible field net/minecraft/world/entity/item/ItemEntity INFINITE_PICKUP_DELAY I
 accessible field net/minecraft/client/gui/screens/Screen renderables Ljava/util/List;
+accessible method net/minecraft/world/inventory/Slot onSwapCraft (I)V
+accessible method net/minecraft/world/entity/player/Player closeContainer ()V

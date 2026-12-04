@@ -4,11 +4,10 @@ import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.transfer.IndexModifier;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
+import net.p3pp3rf1y.sophisticatedcore.inventory.IIndexedItemHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ISlotStackAccessor;
-import net.p3pp3rf1y.sophisticatedcore.util.InventoryHelper;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Supplier;
@@ -17,16 +16,23 @@ public class SlotSuppliedHandler extends Slot {
 	private static final Container emptyInventory = new SimpleContainer(0);
 	private @Nullable ItemStack cachedReturnedStack = null;
 	private @Nullable ItemStack lastHandlerStack = null;
-	private final Supplier<ResourceHandler<ItemResource>> itemHandlerSupplier;
+	private final Supplier<IIndexedItemHandler> itemHandlerSupplier;
 	public final int slot;
 
-	public SlotSuppliedHandler(Supplier<ResourceHandler<ItemResource>> itemHandlerSupplier, int slot, int xPosition, int yPosition) {
+	public SlotSuppliedHandler(Supplier<? extends SlottedStorage<ItemVariant>> itemHandlerSupplier, int slot, int xPosition, int yPosition) {
 		super(emptyInventory, 0, xPosition, yPosition);
-		this.itemHandlerSupplier = itemHandlerSupplier;
+		this.itemHandlerSupplier = () -> asIndexed(itemHandlerSupplier.get());
 		this.slot = slot;
 	}
 
-	public ResourceHandler<ItemResource> getResourceHandler() {
+	private static IIndexedItemHandler asIndexed(SlottedStorage<ItemVariant> storage) {
+		if (storage instanceof IIndexedItemHandler indexed) {
+			return indexed;
+		}
+		throw new IllegalStateException("Slot handler " + storage.getClass().getName() + " must implement IIndexedItemHandler");
+	}
+
+	public IIndexedItemHandler getResourceHandler() {
 		return itemHandlerSupplier.get();
 	}
 
@@ -36,7 +42,7 @@ public class SlotSuppliedHandler extends Slot {
 
 	@Override
 	public boolean mayPlace(ItemStack stack) {
-		return itemHandlerSupplier.get().isValid(slot, ItemResource.of(stack));
+		return itemHandlerSupplier.get().isValid(slot, ItemVariant.of(stack));
 	}
 
 	@Override
@@ -57,11 +63,8 @@ public class SlotSuppliedHandler extends Slot {
 	public void set(ItemStack stack) {
 		if (itemHandlerSupplier.get() instanceof ISlotStackAccessor slotStackAccessor) {
 			slotStackAccessor.setStackInSlot(slot, stack);
-		} else if (itemHandlerSupplier.get() instanceof IndexModifier<?> indexModifier) {
-			// noinspection unchecked
-			((IndexModifier<ItemResource>) indexModifier).set(slot, ItemResource.of(stack), stack.getCount());
 		} else {
-			InventoryHelper.set(itemHandlerSupplier.get(), slot, ItemResource.of(stack), stack.getCount());
+			itemHandlerSupplier.get().set(slot, ItemVariant.of(stack), stack.getCount());
 		}
 		this.cachedReturnedStack = stack;
 	}
@@ -84,15 +87,14 @@ public class SlotSuppliedHandler extends Slot {
 
 	@Override
 	public int getMaxStackSize() {
-		return itemHandlerSupplier.get().getCapacityAsInt(slot, ItemResource.EMPTY);
+		return itemHandlerSupplier.get().getCapacityAsInt(slot, ItemVariant.blank());
 	}
 
 	@Override
-	public int getSlotIndex() {
+	public int getContainerSlot() {
 		return slot;
 	}
 
-	@Override
 	public boolean isSameInventory(Slot other) {
 		return other instanceof SlotSuppliedHandler rhs && rhs.itemHandlerSupplier.get() == this.itemHandlerSupplier.get();
 	}

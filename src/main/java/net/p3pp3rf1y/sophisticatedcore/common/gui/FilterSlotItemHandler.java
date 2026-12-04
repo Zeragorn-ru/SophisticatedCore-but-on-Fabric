@@ -2,13 +2,13 @@ package net.p3pp3rf1y.sophisticatedcore.common.gui;
 
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
 
 import java.util.function.Supplier;
 
 public class FilterSlotItemHandler extends SlotSuppliedHandler implements IFilterSlot {
-	public FilterSlotItemHandler(Supplier<ResourceHandler<ItemResource>> itemHandlerSupplier, int slot, int xPosition, int yPosition) {
+	public FilterSlotItemHandler(Supplier<? extends SlottedStorage<ItemVariant>> itemHandlerSupplier, int slot, int xPosition, int yPosition) {
 		super(itemHandlerSupplier, slot, xPosition, yPosition);
 	}
 
