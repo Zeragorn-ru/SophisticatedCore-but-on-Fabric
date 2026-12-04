@@ -33,3 +33,7 @@ src/generated/resources/.cache
 
 # include web files
 !web/
+.gradle/
+build/
+run/
+.idea/

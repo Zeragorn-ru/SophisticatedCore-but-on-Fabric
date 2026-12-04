@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": ["${mod_authors}"],
+  "contact": { "issues": "${mod_issue_tracker_url}", "homepage": "${mod_display_url}" },
+  "license": "${mod_license}",
+  "icon": "${mod_logo_file}",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["net.p3pp3rf1y.sophisticatedcore.SophisticatedCoreFabric"],
+    "client": ["net.p3pp3rf1y.sophisticatedcore.client.SophisticatedCoreFabricClient"]
+  },
+  "mixins": ["sophisticatedcore.mixins.json"],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": "~${minecraft_version}"
+  },
+  "suggests": { "jei": "*" }
+}
