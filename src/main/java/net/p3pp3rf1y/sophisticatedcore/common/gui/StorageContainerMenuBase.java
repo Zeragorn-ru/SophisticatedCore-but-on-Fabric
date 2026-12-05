@@ -328,6 +328,50 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 		}
 	}
 
+	private String searchResultQuery = "";
+	private int[] searchResultIndices = new int[0];
+	private int searchResultVersion = 0;
+
+	/** Server side: scans the real inventory and answers with matching storage slot indices; they are also added to the sync window. */
+	public void handleSearchRequest(String query) {
+		if (!(player instanceof ServerPlayer serverPlayer) || !isWindowedSync()) {
+			return;
+		}
+		String trimmed = query.trim();
+		int[] indices = new int[0];
+		if (!trimmed.isEmpty()) {
+			var context = net.minecraft.world.item.Item.TooltipContext.of(serverPlayer.level());
+			java.util.function.Predicate<ItemStack> matcher = net.p3pp3rf1y.sophisticatedcore.util.StackSearchMatcher.create(trimmed,
+					stack -> stack.getTooltipLines(context, serverPlayer, net.minecraft.world.item.TooltipFlag.Default.NORMAL), true);
+			int[] found = new int[SearchResultPayload.MAX_RESULTS];
+			int count = 0;
+			int storageSlots = getNumberOfStorageInventorySlots();
+			for (int i = 0; i < storageSlots && count < found.length; i++) {
+				ItemStack stack = slots.get(i).getItem();
+				if (!stack.isEmpty() && matcher.test(stack)) {
+					found[count++] = i;
+				}
+			}
+			indices = java.util.Arrays.copyOf(found, count);
+		}
+		HighStackCountSynchronizer.send(serverPlayer, new SearchResultPayload(containerId, trimmed, indices));
+		setSearchWindow(SlotWindow.ofIndices(indices));
+	}
+
+	public void setSearchResult(String query, int[] indices) {
+		searchResultQuery = query;
+		searchResultIndices = indices;
+		searchResultVersion++;
+	}
+
+	public boolean isSearchResult(String query, int slotIndex) {
+		return searchResultQuery.equals(query) && java.util.Arrays.binarySearch(searchResultIndices, slotIndex) >= 0;
+	}
+
+	public int getSearchResultVersion() {
+		return searchResultVersion;
+	}
+
 	/** Client side: applies the contents of a slot range announced by the server. */
 	public void applySlotRange(int stateId, int startIndex, List<ItemStack> stacks) {
 		isUpdatingFromPacket = true;

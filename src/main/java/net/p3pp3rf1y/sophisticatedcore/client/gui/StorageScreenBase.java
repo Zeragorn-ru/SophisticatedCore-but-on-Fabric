@@ -352,28 +352,13 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 	}
 
 	private void updateSearchFilter(String searchPhrase) {
+		currentSearchPhrase = searchPhrase.trim();
 		if (searchPhrase.trim().isEmpty()) {
 			stackFilter = stack -> true;
 			return;
 		}
 
-		String[] searchTerms = searchPhrase.trim().split(" ");
-
-		List<Predicate<ItemStack>> filters = new ArrayList<>();
-
-		for (String searchTerm : searchTerms) {
-			if (searchTerm.startsWith("@")) {
-				String modName = searchTerm.substring(1).toLowerCase();
-				filters.add(stack -> modName.isEmpty() || BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().contains(modName));
-			} else if (searchTerm.startsWith("#")) {
-				String tooltipKeyword = searchTerm.substring(1).toLowerCase();
-				filters.add(stack -> getTooltipFromItem(minecraft, stack).stream().anyMatch(line -> line.getString().toLowerCase().contains(tooltipKeyword)));
-			} else {
-				filters.add(stack -> stack.getHoverName().getString().toLowerCase().contains(searchTerm.toLowerCase()));
-			}
-		}
-
-		stackFilter = stack -> !stack.isEmpty() && filters.stream().allMatch(f -> f.test(stack));
+		stackFilter = net.p3pp3rf1y.sophisticatedcore.util.StackSearchMatcher.create(searchPhrase, stack -> getTooltipFromItem(minecraft, stack), false);
 	}
 
 	private void addTransferButtons() {
@@ -1630,6 +1615,42 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 		updateViewWindow();
 	}
 
+	private String currentSearchPhrase = "";
+	private String lastRequestedSearchPhrase = "";
+	private int appliedSearchResultVersion = 0;
+
+	/** In windowed mode the server owns the search: results are slot indices into the whole storage, shown as a virtual page. */
+	private boolean isWindowedSearchActive() {
+		return getMenu().isClientWindowed() && !currentSearchPhrase.isEmpty();
+	}
+
+	@Override
+	public boolean slotMatchesFilter(int slotIndex) {
+		if (isWindowedSearchActive()) {
+			return getMenu().isSearchResult(currentSearchPhrase, slotIndex);
+		}
+		return getStackFilter().test(getSlot(slotIndex).getItem());
+	}
+
+	private void updateWindowedSearch() {
+		if (!getMenu().isClientWindowed()) {
+			return;
+		}
+		if (!currentSearchPhrase.equals(lastRequestedSearchPhrase) && ticksSinceViewWindowSent >= VIEW_WINDOW_DEBOUNCE_TICKS) {
+			lastRequestedSearchPhrase = currentSearchPhrase;
+			ClientPlayNetworking.send(new net.p3pp3rf1y.sophisticatedcore.network.SearchRequestPayload(getMenu().containerId, currentSearchPhrase));
+			ticksSinceViewWindowSent = 0;
+		}
+		if (appliedSearchResultVersion != getMenu().getSearchResultVersion()) {
+			appliedSearchResultVersion = getMenu().getSearchResultVersion();
+			if (inventoryScrollPanel != null) {
+				inventoryScrollPanel.resetScrollDistance();
+				inventoryScrollPanel.updateSlotsPosition();
+			}
+			updateNoResultsLabel();
+		}
+	}
+
 	private static final int VIEW_WINDOW_DEBOUNCE_TICKS = 3;
 	private int[] lastSentViewWindow = null;
 	private int ticksSinceViewWindowSent = VIEW_WINDOW_DEBOUNCE_TICKS;
@@ -1640,7 +1661,8 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 		if (!getMenu().isClientWindowed() || ticksSinceViewWindowSent < VIEW_WINDOW_DEBOUNCE_TICKS) {
 			return;
 		}
-		int[] window = inventoryScrollPanel != null ? inventoryScrollPanel.getViewWindow() : new int[] {0, getMenu().getNumberOfStorageInventorySlots()};
+		updateWindowedSearch();
+		int[] window = isWindowedSearchActive() ? new int[0] : inventoryScrollPanel != null ? inventoryScrollPanel.getViewWindow() : new int[] {0, getMenu().getNumberOfStorageInventorySlots()};
 		if (java.util.Arrays.equals(window, lastSentViewWindow)) {
 			return;
 		}

@@ -74,6 +74,12 @@ public final class ClientPayloadHandlers {
 		}
 	}
 
+	static void onSearchResult(net.p3pp3rf1y.sophisticatedcore.network.SearchResultPayload payload, ClientPlayNetworking.Context context) {
+		if (context.player().containerMenu instanceof StorageContainerMenuBase<?> menu && menu.containerId == payload.windowId()) {
+			menu.setSearchResult(payload.query(), payload.indices());
+		}
+	}
+
 	static void onSyncWindowedMode(net.p3pp3rf1y.sophisticatedcore.network.SyncWindowedModePayload payload, ClientPlayNetworking.Context context) {
 		if (context.player().containerMenu instanceof StorageContainerMenuBase<?> menu && menu.containerId == payload.windowId()) {
 			menu.setClientWindowed(payload.windowed());

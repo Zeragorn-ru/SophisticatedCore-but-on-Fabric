@@ -139,6 +139,10 @@ public class InventoryScrollPanel extends AbstractScrollArea {
 
 		Predicate<ItemStack> getStackFilter();
 
+		default boolean slotMatchesFilter(int slotIndex) {
+			return getStackFilter().test(getSlot(slotIndex).getItem());
+		}
+
 		default int getVisibleSlotsCount() {
 			return 0;
 		}
@@ -202,7 +206,7 @@ public class InventoryScrollPanel extends AbstractScrollArea {
 		for (int i = firstSlotIndex; i < firstSlotIndex + numberOfSlots; i++) {
 			int rowOffset = (int) scrollAmount() / ROW_HEIGHT;
 			int row = filteredSlotsCount / slotsInARow - rowOffset;
-			boolean matchesFilter = screen.getStackFilter().test(screen.getSlot(i).getItem());
+			boolean matchesFilter = screen.slotMatchesFilter(i);
 			if (matchesFilter) {
 				filteredSlotsCount++;
 			}

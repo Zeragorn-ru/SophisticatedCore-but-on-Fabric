@@ -26,6 +26,7 @@ public final class ClientPayloadReceivers {
 	public static void registerClientReceivers() {
 		receive(SyncContainerStacksPayload.TYPE, ClientPayloadHandlers::onSyncContainerStacks);
 		receive(SyncSlotStackPayload.TYPE, ClientPayloadHandlers::onSyncSlotStack);
+		receive(net.p3pp3rf1y.sophisticatedcore.network.SearchResultPayload.TYPE, ClientPayloadHandlers::onSearchResult);
 		receive(net.p3pp3rf1y.sophisticatedcore.network.SyncSlotRangePayload.TYPE, ClientPayloadHandlers::onSyncSlotRange);
 		receive(net.p3pp3rf1y.sophisticatedcore.network.SyncWindowedModePayload.TYPE, ClientPayloadHandlers::onSyncWindowedMode);
 		receive(SyncRecentCraftedResultsPayload.TYPE, ClientPayloadHandlers::onSyncRecentCraftedResults);

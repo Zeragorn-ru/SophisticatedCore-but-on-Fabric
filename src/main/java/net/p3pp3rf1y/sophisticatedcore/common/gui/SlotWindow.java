@@ -28,15 +28,12 @@ public final class SlotWindow {
 		}
 		list.sort((a, b) -> Integer.compare(a[0], b[0]));
 		List<int[]> merged = new ArrayList<>();
-		int total = 0;
 		for (int[] range : list) {
 			int[] last = merged.isEmpty() ? null : merged.getLast();
 			if (last != null && range[0] <= last[1]) {
-				total += Math.max(0, range[1] - last[1]);
 				last[1] = Math.max(last[1], range[1]);
 			} else {
 				merged.add(new int[] {range[0], range[1]});
-				total += range[1] - range[0];
 			}
 		}
 		// enforce the total cap by truncating trailing ranges
@@ -47,7 +44,7 @@ public final class SlotWindow {
 			if (allowed <= 0) {
 				break;
 			}
-			int end = Math.min(range[1], range[0] + allowed);
+			int end = range[1] - range[0] <= allowed ? range[1] : range[0] + allowed;
 			out[n++] = range[0];
 			out[n++] = end;
 			allowed -= end - range[0];

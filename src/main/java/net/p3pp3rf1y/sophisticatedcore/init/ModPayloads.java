@@ -25,6 +25,8 @@ public class ModPayloads {
 		serverbound(TransferFullSlotPayload.TYPE, TransferFullSlotPayload.STREAM_CODEC, TransferFullSlotPayload::handlePayload);
 		clientbound(SyncContainerStacksPayload.TYPE, SyncContainerStacksPayload.STREAM_CODEC);
 		serverbound(SetViewWindowPayload.TYPE, SetViewWindowPayload.STREAM_CODEC, SetViewWindowPayload::handlePayload);
+		serverbound(SearchRequestPayload.TYPE, SearchRequestPayload.STREAM_CODEC, SearchRequestPayload::handlePayload);
+		clientbound(SearchResultPayload.TYPE, SearchResultPayload.STREAM_CODEC);
 		clientbound(SyncSlotRangePayload.TYPE, SyncSlotRangePayload.STREAM_CODEC);
 		clientbound(SyncWindowedModePayload.TYPE, SyncWindowedModePayload.STREAM_CODEC);
 		clientbound(SyncSlotStackPayload.TYPE, SyncSlotStackPayload.STREAM_CODEC);
