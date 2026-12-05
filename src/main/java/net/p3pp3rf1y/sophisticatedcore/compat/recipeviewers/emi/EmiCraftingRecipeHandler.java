@@ -8,7 +8,7 @@ import dev.emi.emi.api.recipe.handler.StandardRecipeHandler;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.Widget;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -91,7 +91,7 @@ public class EmiCraftingRecipeHandler implements StandardRecipeHandler<CraftingM
 	}
 
 	@Override
-	public void render(EmiRecipe recipe, EmiCraftContext<CraftingMenu> context, List<Widget> widgets, GuiGraphics draw) {
+	public void render(EmiRecipe recipe, EmiCraftContext<CraftingMenu> context, List<Widget> widgets, GuiGraphicsExtractor draw) {
 		Supplier<EmiRecipe> transferRecipe = transferRecipes.get(recipe);
 		if (transferRecipe != null) {
 			StandardRecipeHandler.super.render(transferRecipe.get(), context, widgets, draw);

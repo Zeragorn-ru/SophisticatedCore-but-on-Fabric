@@ -8,6 +8,7 @@ import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.WidgetHolder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.ClientRecipeHelper;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.GroupedCraftingRecipe;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.GroupedCraftingVariant;
 
@@ -20,7 +21,7 @@ public class GroupedCraftingEmiRecipe extends BasicEmiRecipe {
 
 	private GroupedCraftingEmiRecipe(Identifier id, GroupedCraftingRecipe recipe, boolean indexInputs, boolean indexOutputs) {
 		super(VanillaEmiRecipeCategories.CRAFTING, id.withPath(path -> path.startsWith("/") ? path : "/" + path), 76, 54);
-		recipeHolder = new RecipeHolder<>(id, recipe);
+		recipeHolder = new RecipeHolder<>(ClientRecipeHelper.recipeKey(id), recipe);
 		if (indexInputs) {
 			recipe.getInputSlots().forEach(inputSlot -> inputs.add(EmiIngredient.of(inputSlot.stream().map(EmiStack::of).toList())));
 		}
@@ -32,10 +33,10 @@ public class GroupedCraftingEmiRecipe extends BasicEmiRecipe {
 	public static List<GroupedCraftingEmiRecipe> ofGroupedUsageAndFocusedRecipes(RecipeHolder<GroupedCraftingRecipe> recipeHolder) {
 		GroupedCraftingRecipe recipe = recipeHolder.value();
 		List<GroupedCraftingEmiRecipe> recipes = new ArrayList<>(recipe.getVariants().size() + 1);
-		recipes.add(new GroupedCraftingEmiRecipe(recipeHolder.id(), recipe, true, false));
+		recipes.add(new GroupedCraftingEmiRecipe(recipeHolder.id().identifier(), recipe, true, false));
 		for (int i = 0; i < recipe.getVariants().size(); i++) {
 			int variantIndex = i;
-			Identifier id = recipeHolder.id().withPath(path -> path + "/" + variantIndex);
+			Identifier id = recipeHolder.id().identifier().withPath(path -> path + "/" + variantIndex);
 			GroupedCraftingRecipe narrowedRecipe = new GroupedCraftingRecipe(id, recipe.getDisplayWidth(), recipe.getDisplayHeight(), recipe.getFixedInputSlots(), List.of(recipe.getVariants().get(i)));
 			recipes.add(new GroupedCraftingEmiRecipe(id, narrowedRecipe, false, true));
 		}

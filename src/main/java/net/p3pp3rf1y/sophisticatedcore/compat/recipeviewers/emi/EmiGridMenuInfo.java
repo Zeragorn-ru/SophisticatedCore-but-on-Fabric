@@ -114,7 +114,7 @@ public class EmiGridMenuInfo<C extends StorageContainerMenuBase<?>> implements S
 				container.setOpenTabId(openOrFirstCraftingContainer.getUpgradeContainerId());
 			}
 
-            Minecraft.getInstance().setScreen(context.getScreen());
+            Minecraft.getInstance().gui.setScreen(context.getScreen());
             if (!EmiClient.onServer) {
                 return EmiRecipeFiller.clientFill(this, recipe, context.getScreen(), stacks, context.getDestination());
             } else {
@@ -129,7 +129,7 @@ public class EmiGridMenuInfo<C extends StorageContainerMenuBase<?>> implements S
 					Slot output = getOutputSlot(container);
 					ClientPlayNetworking.send(
 							new EmiTransferRecipePayload(
-									recipe.getId(),
+									net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.ClientRecipeHelper.recipeKey(recipe.getId()),
 									recipeTypeId,
 									action,
 									getInputSources(container).stream().map(s -> s == null ? -1 : s.index).toList(),

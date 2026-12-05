@@ -6,6 +6,7 @@ import dev.emi.emi.api.render.EmiTexture;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.WidgetHolder;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.CraftingDisplaySpec;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.CraftingDisplayVariant;
@@ -119,6 +120,14 @@ public class CraftingSpecEmiRecipe extends BasicEmiRecipe {
 	@Override
 	public RecipeHolder<?> getBackingRecipe() {
 		return spec.recipeHolder(variants.getFirst());
+	}
+
+	public List<List<ItemStack>> getDisplayInputSlots() {
+		return spec.getInputSlots(variants);
+	}
+
+	public List<List<ItemStack>> getDisplayOutputSlots() {
+		return List.of(List.of(variants.getFirst().firstOutput()));
 	}
 
 	private boolean canFit(int width, int height) {
