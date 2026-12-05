@@ -15,6 +15,8 @@ import java.util.function.Predicate;
 
 public class InventoryScrollPanel extends AbstractScrollArea {
 	private static final int TOP_Y_OFFSET = 1;
+	private static final int ROW_HEIGHT = 18;
+	private static final int PAGES_PER_SHIFT_SCROLL = 10;
 	private static boolean restrictScrollToScrollbar = false;
 
 	public static void setRestrictScrollToScrollbar(boolean restrictScrollToScrollbar) {
@@ -25,6 +27,7 @@ public class InventoryScrollPanel extends AbstractScrollArea {
 	private final int firstSlotIndex;
 	private final int numberOfSlots;
 	private final int slotsInARow;
+	private int matchingSlotsCount;
 
 	public InventoryScrollPanel(Minecraft client, IInventoryScreen screen, int firstSlotIndex, int numberOfSlots, int slotsInARow, int height, int top,
 			int left) {
@@ -34,17 +37,53 @@ public class InventoryScrollPanel extends AbstractScrollArea {
 		this.firstSlotIndex = firstSlotIndex;
 		this.numberOfSlots = numberOfSlots;
 		this.slotsInARow = slotsInARow;
+		this.matchingSlotsCount = numberOfSlots;
 	}
 
 	@Override
 	protected double scrollRate() {
-		return 18;
+		return ROW_HEIGHT;
 	}
 
 	@Override
 	protected int contentHeight() {
-		int rows = numberOfSlots / slotsInARow + (numberOfSlots % slotsInARow > 0 ? 1 : 0);
-		return rows * 18;
+		return getContentRows() * ROW_HEIGHT;
+	}
+
+	private int getContentRows() {
+		return matchingSlotsCount / slotsInARow + (matchingSlotsCount % slotsInARow > 0 ? 1 : 0);
+	}
+
+	private int getVisibleRows() {
+		return Math.max(1, getHeight() / ROW_HEIGHT);
+	}
+
+	public int getPageCount() {
+		int visibleRows = getVisibleRows();
+		return Math.max(1, (getContentRows() + visibleRows - 1) / visibleRows);
+	}
+
+	/**
+	 * @return zero based index of the page whose first row is at the top of the visible window. Pages are based on the
+	 * scroll distance, so scrolling with the wheel also changes the page.
+	 */
+	public int getPage() {
+		int pageCount = getPageCount();
+		int visibleRows = getVisibleRows();
+		int maxScrollRows = Math.max(0, getContentRows() - visibleRows);
+		int scrolledRows = (int) (scrollAmount() / ROW_HEIGHT);
+		if (scrolledRows >= maxScrollRows) {
+			return pageCount - 1;
+		}
+		return Math.min(scrolledRows / visibleRows, pageCount - 1);
+	}
+
+	public void setPage(int page) {
+		int visibleRows = getVisibleRows();
+		int maxScrollRows = Math.max(0, getContentRows() - visibleRows);
+		int clampedPage = Math.clamp(page, 0, getPageCount() - 1);
+		setScrollAmount(Math.min(clampedPage * visibleRows, maxScrollRows) * (double) ROW_HEIGHT);
+		updateSlotsPosition();
 	}
 
 	@Override
@@ -115,6 +154,14 @@ public class InventoryScrollPanel extends AbstractScrollArea {
 			return false;
 		}
 
+		if (Minecraft.getInstance().hasShiftDown()) {
+			double delta = scrollY != 0 ? scrollY : scrollX;
+			if (delta != 0) {
+				setPage(getPage() - (int) Math.signum(delta) * PAGES_PER_SHIFT_SCROLL);
+				return true;
+			}
+		}
+
 		boolean ret = super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
 		updateSlotsPosition();
 		return ret;
@@ -143,7 +190,7 @@ public class InventoryScrollPanel extends AbstractScrollArea {
 		screen.setVisibleSlotsCount(0);
 		int filteredSlotsCount = 0;
 		for (int i = firstSlotIndex; i < firstSlotIndex + numberOfSlots; i++) {
-			int rowOffset = (int) scrollAmount() / 18;
+			int rowOffset = (int) scrollAmount() / ROW_HEIGHT;
 			int row = filteredSlotsCount / slotsInARow - rowOffset;
 			boolean matchesFilter = screen.getStackFilter().test(screen.getSlot(i).getItem());
 			if (matchesFilter) {
@@ -151,7 +198,7 @@ public class InventoryScrollPanel extends AbstractScrollArea {
 			}
 
 			int column = screen.getVisibleSlotsCount() % slotsInARow;
-			int newY = getY() - screen.getTopY() + row * 18 + TOP_Y_OFFSET;
+			int newY = getY() - screen.getTopY() + row * ROW_HEIGHT + TOP_Y_OFFSET;
 			int newX = getX() - screen.getLeftX() + column * 18 + 1;
 			if (newY < 1 || newY > getHeight() || !matchesFilter) {
 				newY = -100;
@@ -161,5 +208,6 @@ public class InventoryScrollPanel extends AbstractScrollArea {
 			screen.getSlot(i).y = newY;
 			screen.getSlot(i).x = newX;
 		}
+		matchingSlotsCount = filteredSlotsCount;
 	}
 }

@@ -71,6 +71,9 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 	private static final int UPGRADE_BOTTOM_HEIGHT = 6;
 	private static final int UPGRADE_BACKGROUND_WIDTH = 26;
 	private static final int TITLE_CONTROL_PADDING = 2;
+	private static final int PAGE_CONTROLS_RIGHT_OFFSET = 134;
+	private static final int PAGE_CONTROLS_GAP = 3;
+	private static final int PAGE_BUTTON_SIZE = 12;
 	public static final int UPGRADE_INVENTORY_OFFSET = 21;
 	public static final int DISABLED_SLOT_X_POS = -2000;
 	protected static final int SLOTS_Y_OFFSET = 17;
@@ -84,6 +87,12 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 	private final int numberOfUpgradeSlots;
 	@Nullable
 	private Button sortButton = null;
+	@Nullable
+	private PageButton previousPageButton = null;
+	@Nullable
+	private PageButton nextPageButton = null;
+	private int pageLabelX;
+	private int pageLabelY;
 	@Nullable
 	private ToggleButton<SortBy> sortByButton = null;
 
@@ -393,9 +402,72 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 					numberOfVisibleRows * 18, getGuiTop() + 17, getGuiLeft() + 7);
 			addRenderableWidget(inventoryScrollPanel);
 			inventoryScrollPanel.updateSlotsPosition();
+			addPageControls();
 		} else {
 			inventoryScrollPanel = null;
+			removePageControls();
 		}
+	}
+
+	private void addPageControls() {
+		removePageControls();
+		previousPageButton = new PageButton(new Position(0, 0), "<", button -> {
+			if (button == 0) {
+				changePage(-1);
+			}
+		});
+		nextPageButton = new PageButton(new Position(0, 0), ">", button -> {
+			if (button == 0) {
+				changePage(1);
+			}
+		});
+		addRenderableWidget(previousPageButton);
+		addRenderableWidget(nextPageButton);
+	}
+
+	private void removePageControls() {
+		if (previousPageButton != null) {
+			removeWidget(previousPageButton);
+			previousPageButton = null;
+		}
+		if (nextPageButton != null) {
+			removeWidget(nextPageButton);
+			nextPageButton = null;
+		}
+	}
+
+	private void changePage(int pageDelta) {
+		if (inventoryScrollPanel != null) {
+			inventoryScrollPanel.setPage(inventoryScrollPanel.getPage() + pageDelta);
+		}
+	}
+
+	private Component getPageLabel() {
+		return Component.translatable("gui.sophisticatedcore.page", inventoryScrollPanel.getPage() + 1, inventoryScrollPanel.getPageCount());
+	}
+
+	/**
+	 * Lays out the page controls on the player inventory label row, just left of the transfer buttons. The label
+	 * text width changes with the page numbers, so the controls are positioned around it every frame.
+	 */
+	private void updatePageControlsPositions() {
+		if (previousPageButton == null || nextPageButton == null || inventoryScrollPanel == null) {
+			return;
+		}
+		int buttonY = topPos + inventoryLabelY - 2;
+		int nextX = leftPos + inventoryLabelX + PAGE_CONTROLS_RIGHT_OFFSET - PAGE_BUTTON_SIZE;
+		int textWidth = font.width(getPageLabel().getString());
+		pageLabelX = nextX - PAGE_CONTROLS_GAP - textWidth;
+		pageLabelY = topPos + inventoryLabelY;
+		previousPageButton.setPosition(new Position(pageLabelX - PAGE_CONTROLS_GAP - PAGE_BUTTON_SIZE, buttonY));
+		nextPageButton.setPosition(new Position(nextX, buttonY));
+	}
+
+	private void extractPageLabel(GuiGraphicsExtractor guiGraphics) {
+		if (previousPageButton == null || inventoryScrollPanel == null) {
+			return;
+		}
+		guiGraphics.text(font, getPageLabel().getString(), pageLabelX, pageLabelY, ARGB.opaque(4210752), false);
 	}
 
 	private void updateTransferButtonsPositions() {
@@ -608,6 +680,7 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 
 	@Override
 	public void extractContents(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+		updatePageControlsPositions();
 		for (Renderable widget : renderables) {
 			widget.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
 		}
@@ -617,6 +690,7 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 		pose.translate(leftPos, topPos);
 
 		extractLabels(guiGraphics, mouseX, mouseY);
+		extractPageLabel(guiGraphics);
 
 		pose.popMatrix();
 
@@ -1318,6 +1392,16 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 		}
 		if (event.key() == GLFW.GLFW_KEY_ESCAPE && getFocused() instanceof WidgetBase) {
 			clearFocusedWidget();
+		}
+		if (inventoryScrollPanel != null && !isTextBoxFocused()) {
+			if (event.key() == GLFW.GLFW_KEY_PAGE_UP) {
+				changePage(-1);
+				return true;
+			}
+			if (event.key() == GLFW.GLFW_KEY_PAGE_DOWN) {
+				changePage(1);
+				return true;
+			}
 		}
 		return super.keyPressed(event);
 	}
