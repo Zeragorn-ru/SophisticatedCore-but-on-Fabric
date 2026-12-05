@@ -454,11 +454,19 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 		if (previousPageButton == null || nextPageButton == null || inventoryScrollPanel == null) {
 			return;
 		}
-		int buttonY = topPos + inventoryLabelY - 2;
-		int nextX = leftPos + inventoryLabelX + PAGE_CONTROLS_RIGHT_OFFSET - PAGE_BUTTON_SIZE;
+		int buttonY;
+		int rightEdge;
+		if (transferToStorageButton != null) {
+			buttonY = transferToStorageButton.getY();
+			rightEdge = transferToStorageButton.getX();
+		} else {
+			buttonY = topPos + inventoryLabelY - 2;
+			rightEdge = leftPos + inventoryLabelX + PAGE_CONTROLS_RIGHT_OFFSET;
+		}
+		int nextX = rightEdge - PAGE_CONTROLS_GAP - PAGE_BUTTON_SIZE;
 		int textWidth = font.width(getPageLabel().getString());
 		pageLabelX = nextX - PAGE_CONTROLS_GAP - textWidth;
-		pageLabelY = topPos + inventoryLabelY;
+		pageLabelY = buttonY + (PAGE_BUTTON_SIZE - font.lineHeight) / 2 + 1;
 		previousPageButton.setPosition(new Position(pageLabelX - PAGE_CONTROLS_GAP - PAGE_BUTTON_SIZE, buttonY));
 		nextPageButton.setPosition(new Position(nextX, buttonY));
 	}
@@ -690,9 +698,9 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 		pose.translate(leftPos, topPos);
 
 		extractLabels(guiGraphics, mouseX, mouseY);
-		extractPageLabel(guiGraphics);
 
 		pose.popMatrix();
+		extractPageLabel(guiGraphics);
 
 		if (searchBox != null) {
 			searchBox.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
