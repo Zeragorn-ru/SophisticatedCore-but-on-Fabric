@@ -46,6 +46,10 @@ repositories {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
+sourceSets.main.resources {
+    srcDir 'src/generated/resources'
+}
+
 // Fabric port: official Mojang names, no remapping (MC 26.x is unobfuscated).
 // Compat with other mods is excluded until ported one by one.
 sourceSets.main.java {
