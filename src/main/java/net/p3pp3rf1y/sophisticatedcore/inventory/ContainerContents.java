@@ -170,11 +170,111 @@ public record ContainerContents(InventoryData inventory, PartitionerData partiti
 			}
 		};
 
-		public static final Codec<InventoryData> CODEC = RecordCodecBuilder.create(
-				instance -> instance.group(LENIENT_STACKS_CODEC.fieldOf("stacks").forGetter(InventoryData::stacks)).apply(instance, InventoryData::new));
-		public static final StreamCodec<RegistryFriendlyByteBuf, InventoryData> STREAM_CODEC = StreamCodec.composite(
-				ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list()).map(CodecHelper::toMutableNonnullItemStackList, Function.identity()),
-				InventoryData::stacks, InventoryData::new);
+		private record SparseEntry(int slot, ItemStack stack) {}
+
+		private static final Codec<SparseEntry> SPARSE_ENTRY_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+				Codec.INT.fieldOf("slot").forGetter(SparseEntry::slot),
+				CodecHelper.OVERSIZED_ITEM_STACK_CODEC.fieldOf("item").forGetter(SparseEntry::stack)).apply(instance, SparseEntry::new));
+
+		private static final Codec<List<SparseEntry>> LENIENT_SPARSE_ENTRIES_CODEC = new Codec<>() {
+			@Override
+			public <T> DataResult<T> encode(List<SparseEntry> input, DynamicOps<T> ops, T prefix) {
+				var builder = ops.listBuilder();
+				for (SparseEntry entry : input) {
+					builder.add(SPARSE_ENTRY_CODEC.encodeStart(ops, entry));
+				}
+				return builder.build(prefix);
+			}
+
+			@Override
+			public <T> DataResult<Pair<List<SparseEntry>, T>> decode(DynamicOps<T> ops, T input) {
+				return ops.getList(input).flatMap(stream -> {
+					List<SparseEntry> entries = new ArrayList<>();
+					stream.accept(value -> {
+						try {
+							SPARSE_ENTRY_CODEC.parse(ops, value).resultOrPartial(errorMessage -> SophisticatedCore.LOGGER
+									.error("Failed to deserialize stored item entry - {}. Raw data: {}", errorMessage, value)).ifPresent(entries::add);
+						} catch (Exception e) {
+							SophisticatedCore.LOGGER.error("Error deserializing stored item entry. Raw data: {}", value, e);
+						}
+					});
+					return DataResult.success(Pair.of(entries, ops.empty()));
+				});
+			}
+		};
+
+		/**
+		 * Sparse persistent format: {slots: N, items: [{slot, item}...]} for non-empty slots only. The legacy format
+		 * ({stacks: [every slot]}) is still read when present.
+		 */
+		public static final Codec<InventoryData> CODEC = RecordCodecBuilder.<RawInventory>create(instance -> instance.group(
+				Codec.INT.optionalFieldOf("slots").forGetter(RawInventory::slots),
+				LENIENT_SPARSE_ENTRIES_CODEC.optionalFieldOf("items").forGetter(RawInventory::items),
+				LENIENT_STACKS_CODEC.optionalFieldOf("stacks").forGetter(RawInventory::legacyStacks)).apply(instance, RawInventory::new))
+				.xmap(RawInventory::toData, RawInventory::fromData);
+
+		private record RawInventory(Optional<Integer> slots, Optional<List<SparseEntry>> items, Optional<NonNullList<ItemStack>> legacyStacks) {
+			static RawInventory fromData(InventoryData data) {
+				List<SparseEntry> entries = new ArrayList<>();
+				for (int i = 0; i < data.stacks.size(); i++) {
+					if (!data.stacks.get(i).isEmpty()) {
+						entries.add(new SparseEntry(i, data.stacks.get(i)));
+					}
+				}
+				return new RawInventory(Optional.of(data.stacks.size()), Optional.of(entries), Optional.empty());
+			}
+
+			InventoryData toData() {
+				if (legacyStacks.isPresent() && slots.isEmpty()) {
+					return new InventoryData(legacyStacks.get());
+				}
+				int size = slots.orElse(0);
+				NonNullList<ItemStack> stacks = NonNullList.withSize(Math.max(size, 0), ItemStack.EMPTY);
+				for (SparseEntry entry : items.orElse(List.of())) {
+					if (entry.slot() >= 0 && entry.slot() < stacks.size()) {
+						stacks.set(entry.slot(), entry.stack());
+					}
+				}
+				return new InventoryData(stacks);
+			}
+		}
+
+		public static final StreamCodec<RegistryFriendlyByteBuf, InventoryData> STREAM_CODEC = StreamCodec.of(InventoryData::writeSparse, InventoryData::readSparse);
+
+		private static void writeSparse(RegistryFriendlyByteBuf buf, InventoryData data) {
+			buf.writeVarInt(data.stacks.size());
+			int count = 0;
+			for (ItemStack stack : data.stacks) {
+				if (!stack.isEmpty()) {
+					count++;
+				}
+			}
+			buf.writeVarInt(count);
+			int previous = 0;
+			for (int i = 0; i < data.stacks.size(); i++) {
+				ItemStack stack = data.stacks.get(i);
+				if (!stack.isEmpty()) {
+					buf.writeVarInt(i - previous);
+					previous = i;
+					ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, stack);
+				}
+			}
+		}
+
+		private static InventoryData readSparse(RegistryFriendlyByteBuf buf) {
+			int size = buf.readVarInt();
+			int count = buf.readVarInt();
+			NonNullList<ItemStack> stacks = NonNullList.withSize(size, ItemStack.EMPTY);
+			int slot = 0;
+			for (int i = 0; i < count; i++) {
+				slot += buf.readVarInt();
+				ItemStack stack = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
+				if (slot >= 0 && slot < size) {
+					stacks.set(slot, stack);
+				}
+			}
+			return new InventoryData(stacks);
+		}
 
 		private NonNullList<ItemStack> stacks;
 
