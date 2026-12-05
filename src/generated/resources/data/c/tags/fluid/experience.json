@@ -1,5 +1,8 @@
 {
   "values": [
-    "sophisticatedcore:xp_still"
+    {
+      "id": "sophisticatedcore:xp_still",
+      "required": false
+    }
   ]
 }
