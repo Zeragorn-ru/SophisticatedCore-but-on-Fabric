@@ -1,17 +1,12 @@
 classTweaker v1 official
-accessible method net/minecraft/data/recipes/ShapedRecipeBuilder <init> (Lnet/minecraft/core/HolderGetter;Lnet/minecraft/data/recipes/RecipeCategory;Lnet/minecraft/world/item/ItemStack;)V
-extendable method net/minecraft/data/recipes/ShapedRecipeBuilder <init> (Lnet/minecraft/core/HolderGetter;Lnet/minecraft/data/recipes/RecipeCategory;Lnet/minecraft/world/item/ItemStack;)V
 accessible method net/minecraft/world/entity/monster/zombie/ZombieVillager startConverting (Ljava/util/UUID;I)V
 accessible field net/minecraft/world/item/crafting/ShapelessRecipe result Lnet/minecraft/world/item/ItemStackTemplate;
 accessible field net/minecraft/world/item/crafting/ShapelessRecipe ingredients Ljava/util/List;
-accessible method net/minecraft/data/recipes/ShapelessRecipeBuilder <init> (Lnet/minecraft/core/HolderGetter;Lnet/minecraft/data/recipes/RecipeCategory;Lnet/minecraft/world/item/ItemStack;)V
-extendable method net/minecraft/data/recipes/ShapelessRecipeBuilder <init> (Lnet/minecraft/core/HolderGetter;Lnet/minecraft/data/recipes/RecipeCategory;Lnet/minecraft/world/item/ItemStack;)V
 accessible field net/minecraft/world/item/crafting/ShapedRecipe result Lnet/minecraft/world/item/ItemStackTemplate;
 accessible field net/minecraft/world/item/crafting/SingleItemRecipe result Lnet/minecraft/world/item/ItemStackTemplate;
 # FIELD NOT FOUND: public net.minecraft.world.item.crafting.AbstractCookingRecipe result
 accessible field net/minecraft/world/item/crafting/SmithingTransformRecipe result Lnet/minecraft/world/item/ItemStackTemplate;
 accessible field net/minecraft/world/item/ItemStack components Lnet/minecraft/core/component/PatchedDataComponentMap;
-accessible method net/minecraft/client/gui/GuiGraphics renderTooltipInternal (Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;)V
 accessible field net/minecraft/world/inventory/Slot x I
 mutable field net/minecraft/world/inventory/Slot x I
 accessible field net/minecraft/world/inventory/Slot y I
@@ -59,7 +54,6 @@ accessible method net/minecraft/client/gui/components/EditBox isEditable ()Z
 accessible field net/minecraft/server/level/ServerPlayerGameMode isDestroyingBlock Z
 # SKIPPED (neoforge): protected net.neoforged.neoforge.world.inventory.StackCopySlot cachedReturnedStack
 accessible class net/minecraft/world/item/component/ItemContainerContents$Slot
-accessible method net/minecraft/world/item/component/ItemContainerContents$Slot <init> (ILnet/minecraft/world/item/ItemStack;)V
 accessible method net/minecraft/world/item/component/ItemContainerContents fromSlots (Ljava/util/List;)Lnet/minecraft/world/item/component/ItemContainerContents;
 accessible method net/minecraft/world/item/component/ItemContainerContents asSlots ()Ljava/util/List;
 accessible field net/minecraft/world/entity/item/ItemEntity pickupDelay I
