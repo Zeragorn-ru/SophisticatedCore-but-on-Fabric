@@ -75,6 +75,17 @@ public interface IUpgradeItem<T extends IUpgradeWrapper> {
 				}
 			}
 		}, () -> !result.get().successful());
+		if (result.get().successful()) {
+			for (ItemStack nested : storageWrapper.getUpgradeHandler().getNestedUpgradeStacks()) {
+				if (nested.getItem() instanceof IUpgradeItem<?> upgradeItem) {
+					for (UpgradeConflictDefinition conflictDefinition : upgradeItem.getUpgradeConflicts()) {
+						if (conflictDefinition.maxConflictingAllowed() == 0 && conflictDefinition.isConflictingItem.test(upgradeStack.getItem())) {
+							return UpgradeSlotChangeResult.fail(conflictDefinition.otherBeingAddedErrorMessage, Set.of(), Set.of(), Set.of());
+						}
+					}
+				}
+			}
+		}
 		return result.get();
 	}
 
@@ -87,6 +98,12 @@ public interface IUpgradeItem<T extends IUpgradeWrapper> {
 				if (slot != excludeUpgradeSlot && !resource.isBlank() && conflictDefinition.isConflictingItem.test(resource.getItem())) {
 					conflictingCount.incrementAndGet();
 					conflictingSlots.add(slot);
+				}
+			});
+
+			storageWrapper.getUpgradeHandler().getNestedUpgradeStacks().forEach(nested -> {
+				if (!nested.isEmpty() && conflictDefinition.isConflictingItem.test(nested.getItem())) {
+					conflictingCount.incrementAndGet();
 				}
 			});
 
@@ -116,14 +133,16 @@ public interface IUpgradeItem<T extends IUpgradeWrapper> {
 					Component.translatable(getUpgradeGroup().translName()), storageWrapper.getDisplayName()), Set.of(), Set.of(), Set.of());
 		}
 
+		List<ItemStack> nestedStacks = storageWrapper.getUpgradeHandler().getNestedUpgradeStacks();
 		Set<Integer> slotsWithUpgrade = new HashSet<>();
 		InventoryHelper.iterate(storageWrapper.getUpgradeHandler(), (slot, resource, amount) -> {
 			if (resource.getItem() == this) {
 				slotsWithUpgrade.add(slot);
 			}
 		});
+		int nestedWithUpgrade = (int) nestedStacks.stream().filter(s -> s.getItem() == this).count();
 
-		if (slotsWithUpgrade.size() >= upgradesPerStorage) {
+		if (slotsWithUpgrade.size() + nestedWithUpgrade >= upgradesPerStorage) {
 			return UpgradeSlotChangeResult.fail(TranslationHelper.INSTANCE.translError("add.only_x_upgrades_allowed", upgradesPerStorage, getName(),
 					storageWrapper.getDisplayName(), upgradesPerStorage), slotsWithUpgrade, Set.of(), Set.of());
 		}
@@ -135,7 +154,9 @@ public interface IUpgradeItem<T extends IUpgradeWrapper> {
 			}
 		});
 
-		if (slotsWithUgradeGroup.size() >= upgradesInGroupPerStorage) {
+		int nestedInGroup = (int) nestedStacks.stream().filter(s -> s.getItem() instanceof IUpgradeItem<?> u && u.getUpgradeGroup() == getUpgradeGroup()).count();
+
+		if (slotsWithUgradeGroup.size() + nestedInGroup >= upgradesInGroupPerStorage) {
 			return UpgradeSlotChangeResult.fail(TranslationHelper.INSTANCE.translError("add.only_x_upgrades_allowed", upgradesInGroupPerStorage,
 					Component.translatable(getUpgradeGroup().translName()), storageWrapper.getDisplayName()), slotsWithUgradeGroup, Set.of(), Set.of());
 		}

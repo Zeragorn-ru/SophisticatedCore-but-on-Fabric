@@ -4,6 +4,7 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.ValueInput;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.p3pp3rf1y.sophisticatedcore.util.ServerAccess;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStacksResourceHandler;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
@@ -46,7 +47,7 @@ public class UpgradeHandler extends ItemStacksResourceHandler implements ISlotSt
 		this.contentsSaveHandler = contentsSaveHandler;
 		this.onInvalidateUpgradeCaches = onInvalidateUpgradeCaches;
 		loadUpgradesFromData();
-		if (isServerThread() && storageWrapper.getRenderDataHandler().getUpgradeItems().size() != size()) {
+		if (ServerAccess.isServerThread() && storageWrapper.getRenderDataHandler().getUpgradeItems().size() != size()) {
 			setRenderUpgradeItems();
 		}
 	}
@@ -91,7 +92,7 @@ public class UpgradeHandler extends ItemStacksResourceHandler implements ISlotSt
 			return;
 		}
 
-		if (isServerThread() && !currentStack.isEmpty()) {
+		if (ServerAccess.isServerThread() && !currentStack.isEmpty()) {
 			onUpgradeAdded(slot);
 		}
 	}
@@ -166,7 +167,35 @@ public class UpgradeHandler extends ItemStacksResourceHandler implements ISlotSt
 			slotWrappers.put(slot, wrapper);
 		});
 
+		flattenNestedWrappers();
 		initRenderDataCallbacks(false);
+	}
+
+	private void flattenNestedWrappers() {
+		if (slotWrappers.values().stream().noneMatch(INestedUpgradeWrappers.class::isInstance)) {
+			return;
+		}
+		Map<Integer, IUpgradeWrapper> direct = new LinkedHashMap<>(slotWrappers);
+		slotWrappers.clear();
+		direct.forEach((slot, wrapper) -> {
+			slotWrappers.put(slot, wrapper);
+			if (wrapper instanceof INestedUpgradeWrappers nested) {
+				nested.getNestedUpgradeWrappers().forEach((inner, nestedWrapper) -> {
+					setUpgradeDefaults(nestedWrapper);
+					slotWrappers.put(INestedUpgradeWrappers.nestedKey(slot, inner), nestedWrapper);
+				});
+			}
+		});
+	}
+
+	public List<ItemStack> getNestedUpgradeStacks() {
+		List<ItemStack> ret = new ArrayList<>();
+		getSlotWrappers().values().forEach(wrapper -> {
+			if (wrapper instanceof INestedUpgradeWrappers nested) {
+				ret.addAll(nested.getNestedUpgradeStacks());
+			}
+		});
+		return ret;
 	}
 
 	private void onUpgradeAdded(int slot) {
@@ -196,7 +225,7 @@ public class UpgradeHandler extends ItemStacksResourceHandler implements ISlotSt
 		ItemStack originalStack = getStackInSlot(slot);
 		Objects.checkIndex(slot, size());
 
-		if (isServerThread() && !originalStack.isEmpty() && !runningOnBeforeRemovedOnSlots.contains(slot)) {
+		if (ServerAccess.isServerThread() && !originalStack.isEmpty() && !runningOnBeforeRemovedOnSlots.contains(slot)) {
 			runningOnBeforeRemovedOnSlots.add(slot);
 			if (!ItemStack.isSameItemSameComponents(originalStack, stack)) {
 				getSlotWrappers().get(slot).onBeforeRemoved();
@@ -412,8 +441,4 @@ public class UpgradeHandler extends ItemStacksResourceHandler implements ISlotSt
 		}
 	}
 
-	// TODO(port): NeoForge SidedThreadGroups.SERVER; vanilla server thread is named "Server thread"
-	private static boolean isServerThread() {
-		return "Server thread".equals(Thread.currentThread().getName());
-	}
 }
