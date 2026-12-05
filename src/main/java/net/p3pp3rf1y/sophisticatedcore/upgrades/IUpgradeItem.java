@@ -60,6 +60,23 @@ public interface IUpgradeItem<T extends IUpgradeWrapper> {
 		return checkExtraInsertConditions(upgradeStack, storageWrapper, isClientSide, -1, null);
 	}
 
+	/** Same as {@link #canAddUpgradeTo} but without the per storage type / group count limits (used for stackable upgrades hosted by the omni upgrade). */
+	default UpgradeSlotChangeResult canAddUpgradeToIgnoringLimits(IStorageWrapper storageWrapper, ItemStack upgradeStack, boolean firstLevelStorage,
+			boolean isClientSide) {
+		if (!isCompatibleWith(storageWrapper)) {
+			return incompatibleStorage(storageWrapper);
+		}
+		UpgradeSlotChangeResult result = checkForConflictingUpgrades(storageWrapper, getUpgradeConflicts(), -1);
+		if (!result.successful()) {
+			return result;
+		}
+		result = checkThisForConflictsWithExistingUpgrades(upgradeStack, storageWrapper, -1);
+		if (!result.successful()) {
+			return result;
+		}
+		return checkExtraInsertConditions(upgradeStack, storageWrapper, isClientSide, -1, null);
+	}
+
 	default UpgradeSlotChangeResult checkThisForConflictsWithExistingUpgrades(ItemStack upgradeStack, IStorageWrapper storageWrapper, int excludeUpgradeSlot) {
 		AtomicReference<UpgradeSlotChangeResult> result = new AtomicReference<>(UpgradeSlotChangeResult.success());
 		InventoryHelper.iterate(storageWrapper.getUpgradeHandler(), (slot, resource, amount) -> {

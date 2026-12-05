@@ -44,6 +44,16 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 public class CookingLogic<T extends AbstractCookingRecipe> {
+	private int stackCount = 1;
+
+	public void setStackCount(int stackCount) {
+		this.stackCount = Math.max(1, stackCount);
+	}
+
+	public int getStackCount() {
+		return stackCount;
+	}
+
 	private final ItemStack upgrade;
 	private final Consumer<ItemStack> saveHandler;
 
@@ -202,10 +212,12 @@ public class CookingLogic<T extends AbstractCookingRecipe> {
 		}
 
 		ItemStack output = getCookOutput();
+		// stacked (omni hosted) cooking upgrade does up to stackCount operations of the recipe per cycle
+		int operations = Math.min(Math.min(stackCount, input.getCount()), Math.max(1, (recipeOutput.getMaxStackSize() - output.getCount()) / Math.max(1, recipeOutput.getCount())));
 		if (output.isEmpty()) {
-			setCookOutput(recipeOutput.copy());
+			setCookOutput(recipeOutput.copyWithCount(recipeOutput.getCount() * operations));
 		} else if (ItemStack.isSameItemSameComponents(output, recipeOutput)) {
-			output.grow(recipeOutput.getCount());
+			output.grow(recipeOutput.getCount() * operations);
 			setCookOutput(output);
 		}
 
@@ -214,10 +226,12 @@ public class CookingLogic<T extends AbstractCookingRecipe> {
 		}
 
 		if (cookingRecipe != null) {
-			incrementRecipeUsed(cookingRecipe.id());
-			addStoredExperience(cookingRecipe.value().experience());
+			for (int i = 0; i < operations; i++) {
+				incrementRecipeUsed(cookingRecipe.id());
+			}
+			addStoredExperience(cookingRecipe.value().experience() * operations);
 		}
-		input.shrink(1);
+		input.shrink(operations);
 		setCookInput(input);
 	}
 

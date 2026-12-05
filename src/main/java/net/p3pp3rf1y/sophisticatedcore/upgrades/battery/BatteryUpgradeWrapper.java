@@ -1,5 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.battery;
 
+import net.p3pp3rf1y.sophisticatedcore.upgrades.IStackableUpgradeWrapper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.Mth;
@@ -31,7 +32,20 @@ public class BatteryUpgradeWrapper extends UpgradeWrapperBase<BatteryUpgradeWrap
 			IRenderedBatteryUpgrade,
 			EnergyStorage,
 			ITickableUpgrade,
-			IStackableContentsUpgrade {
+			IStackableContentsUpgrade,
+			IStackableUpgradeWrapper {
+	private int stackCount = 1;
+
+	@Override
+	public void setStackCount(int count) {
+		stackCount = Math.max(1, count);
+	}
+
+	@Override
+	public int getStackCount() {
+		return stackCount;
+	}
+
 	public static final int INPUT_SLOT = 0;
 	public static final int OUTPUT_SLOT = 1;
 	private Consumer<RenderData.BatteryRenderData> updateBatteryRenderDataCallback;
@@ -112,7 +126,7 @@ public class BatteryUpgradeWrapper extends UpgradeWrapperBase<BatteryUpgradeWrap
 	}
 
 	public long getCapacityAsLong() {
-		return upgradeItem.getMaxEnergyStored(storageWrapper);
+		return (long) upgradeItem.getMaxEnergyStored(storageWrapper) * stackCount;
 	}
 
 	public int getCapacityAsInt() {
@@ -122,7 +136,8 @@ public class BatteryUpgradeWrapper extends UpgradeWrapperBase<BatteryUpgradeWrap
 	private int getMaxInOut() {
 		double stackMultiplier = upgradeItem.getAdjustedStackMultiplier(storageWrapper);
 		int baseInOut = upgradeItem.getBatteryUpgradeConfig().maxInputOutput.get() * storageWrapper.getNumberOfSlotRows();
-		return stackMultiplier > (double) Integer.MAX_VALUE / baseInOut ? Integer.MAX_VALUE : (int) (baseInOut * stackMultiplier);
+		double total = baseInOut * stackMultiplier * stackCount;
+		return total > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) total;
 	}
 
 	@Override

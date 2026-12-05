@@ -1,5 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.cooking;
 
+import net.p3pp3rf1y.sophisticatedcore.upgrades.IStackableUpgradeWrapper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
@@ -21,7 +22,19 @@ public abstract class CookingUpgradeWrapper<W extends CookingUpgradeWrapper<W, U
 			UpgradeWrapperBase<W, U>
 		implements
 			ITickableUpgrade,
-			ICookingUpgrade<R> {
+			ICookingUpgrade<R>,
+			IStackableUpgradeWrapper {
+	@Override
+	public void setStackCount(int count) {
+		cookingLogic.setStackCount(count);
+	}
+
+	@Override
+	public int getStackCount() {
+		return cookingLogic.getStackCount();
+	}
+
+
 	private static final int NOTHING_TO_DO_COOLDOWN = 10;
 	protected final CookingLogic<R> cookingLogic;
 

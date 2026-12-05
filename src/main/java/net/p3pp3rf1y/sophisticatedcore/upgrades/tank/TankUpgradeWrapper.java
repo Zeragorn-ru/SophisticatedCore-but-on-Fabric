@@ -1,5 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.tank;
 
+import net.p3pp3rf1y.sophisticatedcore.upgrades.IStackableUpgradeWrapper;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
 import net.p3pp3rf1y.sophisticatedcore.inventory.IIndexedItemHandler;
@@ -38,7 +39,20 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 		implements
 			IRenderedTankUpgrade,
 			ITickableUpgrade,
-			IStackableContentsUpgrade {
+			IStackableContentsUpgrade,
+			IStackableUpgradeWrapper {
+	private int stackCount = 1;
+
+	@Override
+	public void setStackCount(int count) {
+		stackCount = Math.max(1, count);
+	}
+
+	@Override
+	public int getStackCount() {
+		return stackCount;
+	}
+
 	public static final int INPUT_SLOT = TankContainerHandler.INPUT_SLOT;
 	public static final int OUTPUT_SLOT = TankContainerHandler.OUTPUT_SLOT;
 	public static final int INPUT_RESULT_SLOT = TankContainerHandler.INPUT_RESULT_SLOT;
@@ -127,7 +141,7 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 	}
 
 	public long getCapacity() {
-		return upgradeItem.getTankCapacity(storageWrapper);
+		return upgradeItem.getTankCapacity(storageWrapper) * stackCount;
 	}
 
 	public TankComponentItemHandler getInventory() {
@@ -140,7 +154,7 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 
 	private long getMaxInOut() {
 		return (long) Math.max(FluidConstants.BUCKET, upgradeItem.getTankUpgradeConfig().maxInputOutput.get() * TankContainerHandler.MILLIBUCKET
-				* storageWrapper.getNumberOfSlotRows() * upgradeItem.getAdjustedStackMultiplier(storageWrapper));
+				* storageWrapper.getNumberOfSlotRows() * upgradeItem.getAdjustedStackMultiplier(storageWrapper)) * stackCount;
 	}
 
 	public long insert(FluidVariant resource, long amount, TransactionContext tx, boolean ignoreInOutLimit) {
@@ -206,7 +220,7 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 
 	@Override
 	public int getMinimumMultiplierRequired() {
-		return (int) Math.ceil((float) contents.amount() / upgradeItem.getBaseCapacity(storageWrapper));
+		return (int) Math.ceil((float) contents.amount() / ((float) upgradeItem.getBaseCapacity(storageWrapper) * stackCount));
 	}
 
 	@Override

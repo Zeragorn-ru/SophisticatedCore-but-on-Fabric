@@ -1,5 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.pump;
 
+import net.p3pp3rf1y.sophisticatedcore.upgrades.IStackableUpgradeWrapper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -46,7 +47,19 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 
-public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, PumpUpgradeItem> implements ITickableUpgrade {
+public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, PumpUpgradeItem> implements ITickableUpgrade, IStackableUpgradeWrapper {
+	private int stackCount = 1;
+
+	@Override
+	public void setStackCount(int count) {
+		stackCount = Math.max(1, count);
+	}
+
+	@Override
+	public int getStackCount() {
+		return stackCount;
+	}
+
 	private static final int DID_NOTHING_COOLDOWN_TIME = 40;
 	private static final int HAND_INTERACTION_COOLDOWN_TIME = 3;
 	private static final int WORLD_INTERACTION_COOLDOWN_TIME = 20;
@@ -132,7 +145,7 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 
 	private long getMaxInOut() {
 		return Math.max(FluidConstants.BUCKET, (long) pumpUpgradeConfig.maxInputOutput.get() * TankContainerHandler.MILLIBUCKET
-				* storageWrapper.getFluidTransferScale() * getAdjustedStackMultiplier(storageWrapper));
+				* storageWrapper.getFluidTransferScale() * getAdjustedStackMultiplier(storageWrapper)) * stackCount;
 	}
 
 	public int getAdjustedStackMultiplier(IStorageWrapper storageWrapper) {
