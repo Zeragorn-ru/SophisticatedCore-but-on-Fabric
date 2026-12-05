@@ -1667,6 +1667,7 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 			return;
 		}
 		lastSentViewWindow = window;
+		System.out.println("DBGW client send window " + java.util.Arrays.toString(window));
 		ticksSinceViewWindowSent = 0;
 		ClientPlayNetworking.send(new net.p3pp3rf1y.sophisticatedcore.network.SetViewWindowPayload(getMenu().containerId, window));
 	}

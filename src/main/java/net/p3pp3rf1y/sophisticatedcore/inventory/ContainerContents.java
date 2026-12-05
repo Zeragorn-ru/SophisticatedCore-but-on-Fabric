@@ -225,7 +225,7 @@ public record ContainerContents(InventoryData inventory, PartitionerData partiti
 			}
 
 			InventoryData toData() {
-				if (legacyStacks.isPresent() && slots.isEmpty()) {
+				if (legacyStacks.isPresent() && (slots.isEmpty() || items.map(List::isEmpty).orElse(true))) {
 					return new InventoryData(legacyStacks.get());
 				}
 				int size = slots.orElse(0);

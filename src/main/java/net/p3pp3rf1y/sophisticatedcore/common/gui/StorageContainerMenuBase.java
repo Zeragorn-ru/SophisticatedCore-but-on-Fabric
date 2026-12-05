@@ -289,6 +289,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 
 	/** Server side: replaces the client's view window; slots newly entering the effective window are sent in one payload per contiguous run. */
 	public void setViewWindow(int[] flatRanges) {
+		System.out.println("DBGW server setViewWindow " + java.util.Arrays.toString(flatRanges) + " windowed=" + isWindowedSync());
 		if (!isWindowedSync()) {
 			return;
 		}
@@ -324,6 +325,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 				remoteSlots.get(i).force(stack);
 				lastSlots.set(i, stack.copy());
 			}
+			System.out.println("DBGW server range " + start + "-" + end + " nonEmpty=" + stacks.stream().filter(st -> !st.isEmpty()).count() + " slot450=" + (slots.size() > 450 ? slots.get(450).getItem() : "-") + " handler450=" + storageWrapper.getInventoryHandler().getStackInSlot(450) + " hsize=" + storageWrapper.getInventoryHandler().getSlotCount() + " slot class=" + slots.get(450).getClass().getSimpleName() + " wrapper=" + System.identityHashCode(storageWrapper) + " nonEmptyIdx=" + java.util.stream.IntStream.range(0, storageWrapper.getInventoryHandler().getSlotCount()).filter(q -> !storageWrapper.getInventoryHandler().getStackInSlot(q).isEmpty()).boxed().toList());
 			HighStackCountSynchronizer.send(serverPlayer, new SyncSlotRangePayload(containerId, incrementStateId(), start, stacks));
 		}
 	}
@@ -374,11 +376,13 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 
 	/** Client side: applies the contents of a slot range announced by the server. */
 	public void applySlotRange(int stateId, int startIndex, List<ItemStack> stacks) {
+		System.out.println("DBGW client range " + startIndex + " n=" + stacks.size());
 		isUpdatingFromPacket = true;
 		for (int i = 0; i < stacks.size() && startIndex + i < getNumberOfStorageInventorySlots(); i++) {
 			setItem(startIndex + i, stateId, stacks.get(i));
 		}
 		isUpdatingFromPacket = false;
+		for (int i = 0; i < stacks.size(); i++) { if (!stacks.get(i).isEmpty()) { System.out.println("DBGW range item " + (startIndex + i) + " " + stacks.get(i) + " now in slot: " + getSlot(startIndex + i).getItem() + " n=" + getNumberOfStorageInventorySlots()); } }
 	}
 
 	public int getNumberOfStorageInventorySlots() {
@@ -1168,6 +1172,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 		boolean windowed = isWindowedSync();
 		SlotWindow window = windowed ? getSyncWindow() : null;
 		int storageSlots = getNumberOfStorageInventorySlots();
+		System.out.println("DBGW sendAll windowed=" + windowed + " nonEmptyIdx=" + java.util.stream.IntStream.range(0, storageSlots).filter(q -> !storageWrapper.getInventoryHandler().getStackInSlot(q).isEmpty()).boxed().toList() + " client=" + player.level().isClientSide());
 		if (windowed && player instanceof ServerPlayer serverPlayer) {
 			HighStackCountSynchronizer.send(serverPlayer, new SyncWindowedModePayload(containerId, true));
 		}
