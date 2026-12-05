@@ -44,7 +44,7 @@ class LinkedStorageEndpointAccessProvidersTest {
 		manager = mock(LinkedStorageGroupManager.class);
 		when(manager.isEndpointMember(groupId, endpointId)).thenReturn(true);
 		endpoint = mock(ItemStack.class);
-		when(endpoint.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT)).thenReturn(new LinkedStorageEndpointData(groupId, endpointId));
+		when(endpoint.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get())).thenReturn(new LinkedStorageEndpointData(groupId, endpointId));
 		when(menu.stillValid(player)).thenReturn(true);
 		when(menu.getTotalSlotsNumber()).thenReturn(1);
 		when(menu.getSlot(0)).thenReturn(new Slot(new SimpleContainer(endpoint), 0, 0, 0));

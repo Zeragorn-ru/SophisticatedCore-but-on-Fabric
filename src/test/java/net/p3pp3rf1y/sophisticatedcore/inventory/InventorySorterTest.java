@@ -9,7 +9,7 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategoryData;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.stack.StackUpgradeConfig;
@@ -257,7 +257,7 @@ class InventorySorterTest {
 		return new InventoryHandler(slots, NoopStorageWrapper.INSTANCE, getContainerContents(slots, initialState), () -> {
 		}, 256, stackUpgradeConfigMock) {
 			@Override
-			protected boolean isAllowed(ItemResource resource) {
+			protected boolean isAllowed(ItemVariant resource) {
 				return true;
 			}
 
@@ -302,7 +302,7 @@ class InventorySorterTest {
 		return new InventoryHandler(slots, NoopStorageWrapper.INSTANCE, getContainerContents(slots, initialState), () -> {
 		}, 256, stackUpgradeConfigMock) {
 			@Override
-			protected boolean isAllowed(ItemResource resource) {
+			protected boolean isAllowed(ItemVariant resource) {
 				return true;
 			}
 
@@ -325,7 +325,7 @@ class InventorySorterTest {
 		return new InventoryHandler(slots, NoopStorageWrapper.INSTANCE, getContainerContents(slots, initialState), () -> {
 		}, 256, stackUpgradeConfigMock) {
 			@Override
-			protected boolean isAllowed(ItemResource resource) {
+			protected boolean isAllowed(ItemVariant resource) {
 				return true;
 			}
 
@@ -335,7 +335,7 @@ class InventorySorterTest {
 			}
 
 			@Override
-			public long getCapacityAsLong(int index, ItemResource resource) {
+			public long getCapacityAsLong(int index, ItemVariant resource) {
 				return visibleStacks.containsKey(index) ? 256 : super.getCapacityAsLong(index, resource);
 			}
 

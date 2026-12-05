@@ -1,7 +1,7 @@
 package net.p3pp3rf1y.sophisticatedcore.network;
 
-import net.minecraft.world.entity.player.Player;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraft.server.level.ServerPlayer;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -16,10 +16,10 @@ class TransferFullSlotPayloadTest {
 	@ParameterizedTest
 	@ValueSource(ints = {-1, Integer.MAX_VALUE, 100})
 	void handlePayloadRejectsNonStorageSlotBeforeLookingItUp(int slotId) {
-		Player player = mock(Player.class);
+		ServerPlayer player = mock(ServerPlayer.class);
 		StorageContainerMenuBase<?> menu = mock(StorageContainerMenuBase.class);
 		player.containerMenu = menu;
-		IPayloadContext context = mock(IPayloadContext.class);
+		ServerPlayNetworking.Context context = mock(ServerPlayNetworking.Context.class);
 		when(context.player()).thenReturn(player);
 
 		TransferFullSlotPayload.handlePayload(new TransferFullSlotPayload(slotId), context);

@@ -15,9 +15,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.neoforged.neoforge.transfer.IndexModifier;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStacksResourceHandler;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SlotSuppliedHandler;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.crafting.CraftingUpgradeContainer;
@@ -45,7 +44,7 @@ class CraftingContainerRecipeTransferHandlerServerTest {
 		SimpleContainer craftingInventory = new SimpleContainer(new ItemStack(Items.STONE, 4));
 		SimpleContainer sourceInventory = new SimpleContainer(new ItemStack(Items.DIAMOND));
 		TestItemHandler storageInventory = new TestItemHandler(1);
-		storageInventory.set(0, ItemResource.of(Items.STONE), 8);
+		storageInventory.set(0, ItemVariant.of(Items.STONE), 8);
 
 		List<Slot> slots = List.of(new Slot(craftingInventory, 0, 0, 0), new Slot(sourceInventory, 0, 0, 0),
 				new SlotSuppliedHandler(() -> storageInventory, 0, 0, 0));
@@ -68,7 +67,7 @@ class CraftingContainerRecipeTransferHandlerServerTest {
 		CraftingContainerRecipeTransferHandlerServer.setItemsWithSlotTransfers(player, recipeId, RecipeType.CRAFTING, List.of(new SlotTransfer(1, 0, 1)),
 				List.of(0), List.of(1, 2), false);
 
-		assertEquals(12, storageInventory.getAmountAsInt(0));
+		assertEquals(12, (int) storageInventory.getAmountAsLong(0));
 	}
 
 	@Test
@@ -146,7 +145,7 @@ class CraftingContainerRecipeTransferHandlerServerTest {
 		}
 	}
 
-	private static class TestItemHandler extends ItemStacksResourceHandler implements IndexModifier<ItemResource> {
+	private static class TestItemHandler extends ItemStacksResourceHandler {
 		private TestItemHandler(int size) {
 			super(size);
 		}

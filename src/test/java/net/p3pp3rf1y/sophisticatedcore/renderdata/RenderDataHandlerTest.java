@@ -1,7 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.renderdata;
 
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidStackTemplate;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -61,7 +60,7 @@ class RenderDataHandlerTest {
 		AtomicInteger saves = new AtomicInteger();
 		AtomicInteger dataChanges = new AtomicInteger();
 		AtomicInteger renderUpdates = new AtomicInteger();
-		RenderData initialData = new RenderData().withTank(TankPosition.LEFT, new RenderData.TankRenderData((FluidStackTemplate) null, 0));
+		RenderData initialData = new RenderData().withTank(TankPosition.LEFT, new RenderData.TankRenderData((net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant>) null, 0));
 		RenderDataHandler handler = new RenderDataHandler(initialData, data -> saves.incrementAndGet());
 		handler.setRenderDataChangeListener(dataChanges::incrementAndGet);
 		handler.setRenderUpdateChangeListener(data -> renderUpdates.incrementAndGet());

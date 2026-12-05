@@ -11,6 +11,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.level.block.LiquidBlockContainer;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
@@ -174,7 +181,7 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 					if (!tank.isResourceBlank() && fluidFilterLogic.fluidMatches(tankFluid) && WorldHelper.playerMayInteract(player, offsetPos)
 							&& isValidForFluidPlacement(level, offsetPos)
 							&& storageFluidHandler.extract(tankFluid, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET
-							&& tryPlaceFluid(tankFluid, level, InteractionHand.MAIN_HAND, offsetPos)) {
+							&& tryPlaceFluid(tankFluid, level, InteractionHand.MAIN_HAND, offsetPos, player)) {
 						tx.commit();
 						return true;
 					}
@@ -184,9 +191,45 @@ public class PumpUpgradeWrapper extends UpgradeWrapperBase<PumpUpgradeWrapper, P
 		return false;
 	}
 
-	// TODO(port): NeoForge FluidUtil.tryPlaceFluid has no Fabric equivalent yet; placing fluids from the pump into the world is disabled.
-	private static boolean tryPlaceFluid(FluidVariant fluid, Level level, InteractionHand hand, BlockPos pos) {
+	/**
+	 * Equivalent of NeoForge FluidUtil.tryPlaceFluid / vanilla BucketItem#emptyContents: places a source block of the fluid at the position.
+	 */
+	private static boolean tryPlaceFluid(FluidVariant fluidVariant, Level level, InteractionHand hand, BlockPos pos, Player player) {
+		Fluid fluid = fluidVariant.getFluid();
+		if (!(fluid instanceof FlowingFluid flowingFluid)) {
+			return false;
+		}
+		BlockState state = level.getBlockState(pos);
+		boolean replaceable = state.canBeReplaced(fluid);
+		boolean canPlaceInContainer = state.getBlock() instanceof LiquidBlockContainer container && container.canPlaceLiquid(player, level, pos, state, fluid);
+		if (!state.isAir() && !replaceable && !canPlaceInContainer) {
+			return false;
+		}
+		if (level.isClientSide()) {
+			return true;
+		}
+		if (fluid.is(FluidTags.WATER) && Boolean.TRUE.equals(level.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, pos))) {
+			level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.5F, 2.6F + (level.getRandom().nextFloat() - level.getRandom().nextFloat()) * 0.8F);
+			return true;
+		}
+		if (state.getBlock() instanceof LiquidBlockContainer container && canPlaceInContainer) {
+			container.placeLiquid(level, pos, state, flowingFluid.getSource(false));
+			playEmptySound(level, pos, fluid);
+			return true;
+		}
+		if (replaceable && !state.liquid()) {
+			level.destroyBlock(pos, true);
+		}
+		if (level.setBlock(pos, fluid.defaultFluidState().createLegacyBlock(), Block.UPDATE_ALL_IMMEDIATE) || state.getFluidState().isSource()) {
+			playEmptySound(level, pos, fluid);
+			return true;
+		}
 		return false;
+	}
+
+	private static void playEmptySound(Level level, BlockPos pos, Fluid fluid) {
+		level.playSound(null, pos, fluid.is(FluidTags.LAVA) ? SoundEvents.BUCKET_EMPTY_LAVA : SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
+		level.gameEvent(null, GameEvent.FLUID_PLACE, pos);
 	}
 
 	private boolean isValidForFluidPlacement(Level level, BlockPos offsetPos) {

@@ -20,7 +20,8 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.SavedDataStorage;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SortBy;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
@@ -49,25 +50,25 @@ class LinkedStorageGroupManagerTest {
 		LinkedStorageHostFactories.register(factoryId, TestHost::new);
 		LinkedStorageGroupsSavedData data = new LinkedStorageGroupsSavedData();
 		ContainerContents initial = new ContainerContents();
-		initial.tank().setFluid(new FluidStack(Fluids.WATER, 4000));
+		initial.tank().setFluid(new ResourceAmount<>(FluidVariant.of(Fluids.WATER), 4000));
 		initial.tank().setContainers(ItemContainerContents.fromItems(List.of(ItemStack.EMPTY, new ItemStack(Items.STICK, 3))));
 		UUID group = data.manager().createGroup(UUID.randomUUID(), UUID.randomUUID(), new LinkedStorageHostDescriptor(factoryId, new CompoundTag()), initial);
-		initial.tank().setFluid(FluidStack.EMPTY);
-		assertEquals(4000, data.manager().resolveContents(group).orElseThrow().contents().tank().fluid().getAmount());
+		initial.tank().setFluid(new ResourceAmount<>(FluidVariant.blank(), 0));
+		assertEquals(4000, data.manager().resolveContents(group).orElseThrow().contents().tank().fluid().amount());
 
 		ILinkedStorageContents owner = data.manager().resolveContents(group).orElseThrow();
-		owner.contents().tank().setFluid(new FluidStack(Fluids.WATER, 7000));
+		owner.contents().tank().setFluid(new ResourceAmount<>(FluidVariant.of(Fluids.WATER), 7000));
 		owner.markChanged();
 		assertTrue(data.isDirty());
 		assertEquals(1, data.manager().getRevision(group));
 		ContainerContents reloaded = LinkedStorageGroupsSavedData.load(data.save()).manager().resolveContents(group).orElseThrow().contents();
-		assertEquals(7000, reloaded.tank().fluid().getAmount());
-		assertTrue(reloaded.tank().containers().getStackInSlot(1).is(Items.STICK));
-		assertEquals(3, reloaded.tank().containers().getStackInSlot(1).getCount());
+		assertEquals(7000, reloaded.tank().fluid().amount());
+		assertTrue(reloaded.tank().containers().allItemsCopyStream().toList().get(1).is(Items.STICK));
+		assertEquals(3, reloaded.tank().containers().allItemsCopyStream().toList().get(1).getCount());
 
 		ClientLinkedStorageContents.updateContents(group, 1, reloaded, Component.literal("Tank"), 0, 2, 0);
 		ClientLinkedStorageContents.updateSettings(group, new ContainerContents.SettingsData());
-		assertEquals(7000, ClientLinkedStorageContents.getContents(group).orElseThrow().contents().tank().fluid().getAmount());
+		assertEquals(7000, ClientLinkedStorageContents.getContents(group).orElseThrow().contents().tank().fluid().amount());
 		ClientLinkedStorageContents.clear();
 	}
 
@@ -215,7 +216,7 @@ class LinkedStorageGroupManagerTest {
 		Path legacyDataFile = dataPath.resolve("sophisticatedcore/sophisticatedcore_linked_storage_groups.dat");
 		Files.createDirectories(legacyDataFile.getParent());
 		NbtIo.writeCompressed(legacySavedDataFile(groupId, factoryId), legacyDataFile);
-		SavedDataStorage storage = new SavedDataStorage(null, dataPath, Mockito.mock(com.mojang.datafixers.DataFixer.class), RegistryAccess.EMPTY);
+		SavedDataStorage storage = new SavedDataStorage(dataPath, Mockito.mock(com.mojang.datafixers.DataFixer.class), RegistryAccess.EMPTY);
 
 		LinkedStorageGroupsSavedData migrated = LinkedStorageGroupsSavedData.get(levelFor(storage));
 
@@ -416,7 +417,7 @@ class LinkedStorageGroupManagerTest {
 	void clearRetainsUnrelatedModelData() {
 		ItemStack stack = new ItemStack(Items.STICK);
 		stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of(), List.of(), List.of(), List.of(42)));
-		stack.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT, new LinkedStorageEndpointData(UUID.randomUUID(), UUID.randomUUID()));
+		stack.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get(), new LinkedStorageEndpointData(UUID.randomUUID(), UUID.randomUUID()));
 
 		LinkedStorageStackLifecycle.clear(stack);
 

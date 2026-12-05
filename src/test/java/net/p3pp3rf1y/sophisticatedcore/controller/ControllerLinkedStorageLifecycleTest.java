@@ -17,8 +17,8 @@ import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityTypes;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ITrackedContentsItemResourceHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
@@ -87,7 +87,7 @@ class ControllerLinkedStorageLifecycleTest {
 		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, FIRST, IControllableStorage.class)).thenReturn(Optional.of(member));
 
-			controller.onLoad();
+			controller.setLevel(level);
 
 			assertEquals(slots, controller.getSlots(0));
 			assertEquals(slots, controller.size());
@@ -117,7 +117,7 @@ class ControllerLinkedStorageLifecycleTest {
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, SECOND, IControllableStorage.class)).thenReturn(Optional.of(second));
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, third, IControllableStorage.class)).thenReturn(Optional.of(last));
 
-			controller.onLoad();
+			controller.setLevel(level);
 
 			assertEquals(0, controller.getSlots(0));
 			assertEquals(4, controller.getSlots(1));
@@ -141,9 +141,9 @@ class ControllerLinkedStorageLifecycleTest {
 		when(wrapper.getInventoryForInputOutput()).thenAnswer(invocation -> inventory.get());
 		when(originalInventory.size()).thenReturn(1);
 		when(resizedInventory.size()).thenReturn(10);
-		ItemResource cobblestone = ItemResource.of(Items.COBBLESTONE);
+		ItemVariant cobblestone = ItemVariant.of(Items.COBBLESTONE);
 		when(resizedInventory.getTrackedStacks()).thenReturn(Set.of(ItemStackKey.of(cobblestone)));
-		when(resizedInventory.extract(eq(cobblestone), eq(10), any())).thenReturn(10);
+		when(resizedInventory.extract(eq(cobblestone), eq(10L), any())).thenReturn(10L);
 		AtomicReference<Runnable> refreshListener = new AtomicReference<>();
 		doAnswer(invocation -> {
 			refreshListener.set(invocation.getArgument(0));
@@ -157,14 +157,14 @@ class ControllerLinkedStorageLifecycleTest {
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, FIRST, IControllableStorage.class)).thenReturn(Optional.of(storage));
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, BlockPos.ZERO, ControllerBlockEntityBase.class)).thenReturn(Optional.of(controller));
 
-			controller.onLoad();
+			controller.setLevel(level);
 			originalSlots = controller.size();
-			try (Transaction tx = Transaction.openRoot()) {
+			try (Transaction tx = Transaction.openOuter()) {
 				extractedBeforeRefresh = controller.extract(cobblestone, 10, tx);
 			}
 			inventory.set(resizedInventory);
 			refreshListener.get().run();
-			try (Transaction tx = Transaction.openRoot()) {
+			try (Transaction tx = Transaction.openOuter()) {
 				extractedAfterRefresh = controller.extract(cobblestone, 10, tx);
 			}
 		}
@@ -189,17 +189,17 @@ class ControllerLinkedStorageLifecycleTest {
 		when(wrapper.getInventoryForInputOutput()).thenReturn(inventory);
 		when(inventory.size()).thenReturn(1);
 		when(inventory.hasEmptySlots()).thenReturn(true);
-		ItemResource gold = ItemResource.of(Items.GOLD_INGOT);
-		ItemStackKey diamondKey = ItemStackKey.of(ItemResource.of(Items.DIAMOND));
+		ItemVariant gold = ItemVariant.of(Items.GOLD_INGOT);
+		ItemStackKey diamondKey = ItemStackKey.of(ItemVariant.of(Items.DIAMOND));
 		ItemStackKey goldKey = ItemStackKey.of(gold);
 		when(inventory.getTrackedStacks()).thenReturn(Set.of(diamondKey));
-		when(inventory.extract(eq(gold), eq(1), any())).thenReturn(1);
+		when(inventory.extract(eq(gold), eq(1L), any())).thenReturn(1L);
 		AtomicReference<TrackingListeners> listeners = captureTrackingListeners(inventory);
 
 		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, FIRST, IControllableStorage.class)).thenReturn(Optional.of(storage));
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, BlockPos.ZERO, ControllerBlockEntityBase.class)).thenReturn(Optional.of(controller));
-			controller.onLoad();
+			controller.setLevel(level);
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, BlockPos.ZERO, ControllerBlockEntityBase.class)).thenReturn(Optional.empty());
 
 			listeners.get().removeStack().accept(diamondKey);
@@ -211,7 +211,7 @@ class ControllerLinkedStorageLifecycleTest {
 			assertFalse(controller.emptySlotsStorages.contains(FIRST));
 			listeners.get().addEmpty().run();
 			assertTrue(controller.emptySlotsStorages.contains(FIRST));
-			try (Transaction tx = Transaction.openRoot()) {
+			try (Transaction tx = Transaction.openOuter()) {
 				assertEquals(1, controller.extract(gold, 1, tx));
 			}
 			verify(level, never()).getChunkSource();
@@ -222,7 +222,7 @@ class ControllerLinkedStorageLifecycleTest {
 	void registerControllerIgnoresStaleCallbacksAfterControllerUnloads() {
 		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
 			RegisteredStorage fixture = registerStorageWithCapturedListeners(world);
-			ItemStackKey goldKey = ItemStackKey.of(ItemResource.of(Items.GOLD_INGOT));
+			ItemStackKey goldKey = ItemStackKey.of(ItemVariant.of(Items.GOLD_INGOT));
 
 			fixture.controller().onChunkUnloaded();
 			fixture.listeners().addStack().accept(goldKey);
@@ -237,7 +237,7 @@ class ControllerLinkedStorageLifecycleTest {
 	void registerControllerIgnoresStaleCallbacksAfterControllerIsRemoved() {
 		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
 			RegisteredStorage fixture = registerStorageWithCapturedListeners(world);
-			ItemStackKey goldKey = ItemStackKey.of(ItemResource.of(Items.GOLD_INGOT));
+			ItemStackKey goldKey = ItemStackKey.of(ItemVariant.of(Items.GOLD_INGOT));
 
 			fixture.controller().setRemoved();
 			fixture.listeners().addStack().accept(goldKey);
@@ -252,7 +252,7 @@ class ControllerLinkedStorageLifecycleTest {
 	void registerControllerIgnoresStaleCallbacksAfterStorageIsDetached() {
 		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
 			RegisteredStorage fixture = registerStorageWithCapturedListeners(world);
-			ItemStackKey goldKey = ItemStackKey.of(ItemResource.of(Items.GOLD_INGOT));
+			ItemStackKey goldKey = ItemStackKey.of(ItemVariant.of(Items.GOLD_INGOT));
 
 			fixture.controller().removeStorage(FIRST);
 			fixture.listeners().addStack().accept(goldKey);
@@ -267,7 +267,7 @@ class ControllerLinkedStorageLifecycleTest {
 	void registerControllerIgnoresStaleCallbacksAfterStorageIsRebound() {
 		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
 			RegisteredStorage fixture = registerStorageWithCapturedListeners(world);
-			ItemStackKey goldKey = ItemStackKey.of(ItemResource.of(Items.GOLD_INGOT));
+			ItemStackKey goldKey = ItemStackKey.of(ItemVariant.of(Items.GOLD_INGOT));
 
 			when(fixture.storage().getControllerPos()).thenReturn(Optional.of(SECOND));
 			fixture.listeners().addStack().accept(goldKey);
@@ -290,7 +290,7 @@ class ControllerLinkedStorageLifecycleTest {
 		when(inventory.size()).thenReturn(1);
 		AtomicReference<TrackingListeners> listeners = captureTrackingListeners(inventory);
 		world.when(() -> WorldHelper.getLoadedBlockEntity(level, FIRST, IControllableStorage.class)).thenReturn(Optional.of(storage));
-		controller.onLoad();
+		controller.setLevel(level);
 		return new RegisteredStorage(controller, storage, listeners.get());
 	}
 
@@ -308,7 +308,7 @@ class ControllerLinkedStorageLifecycleTest {
 		ITrackedContentsItemResourceHandler inventory = mock(ITrackedContentsItemResourceHandler.class);
 		when(wrapper.getInventoryForInputOutput()).thenReturn(inventory);
 		AtomicReference<TrackingListeners> listeners = captureTrackingListeners(inventory);
-		ItemStackKey goldKey = ItemStackKey.of(ItemResource.of(Items.GOLD_INGOT));
+		ItemStackKey goldKey = ItemStackKey.of(ItemVariant.of(Items.GOLD_INGOT));
 
 		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
 			storage.registerInventoryStackListeners();
@@ -353,13 +353,13 @@ class ControllerLinkedStorageLifecycleTest {
 		IControllableStorage locked = storage(FIRST, group, 4);
 		IControllableStorage accessible = storage(SECOND, group, 4);
 		when(accessible.isControllerStorageAccessible()).thenReturn(true);
-		ItemResource marker = ItemResource.of(Items.DIAMOND);
+		ItemVariant marker = ItemVariant.of(Items.DIAMOND);
 		when(accessible.getStorageWrapper().getInventoryForInputOutput().getResource(0)).thenReturn(marker);
 		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, FIRST, IControllableStorage.class)).thenReturn(Optional.of(locked));
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, SECOND, IControllableStorage.class)).thenReturn(Optional.of(accessible));
 
-			ItemResource result = controller.getResource(0);
+			ItemVariant result = controller.getResource(0);
 
 			assertSame(marker, result);
 			world.verify(() -> WorldHelper.getLoadedBlockEntity(level, third, IControllableStorage.class), never());
@@ -376,13 +376,13 @@ class ControllerLinkedStorageLifecycleTest {
 		load(controller, savedGroup(group, FIRST, List.of(FIRST, SECOND, third), 4));
 		IControllableStorage firstLoaded = storage(SECOND, group, 4);
 		IControllableStorage lastLoaded = storage(third, group, 4);
-		ItemResource marker = ItemResource.of(Items.DIAMOND);
+		ItemVariant marker = ItemVariant.of(Items.DIAMOND);
 		when(firstLoaded.getStorageWrapper().getInventoryForInputOutput().getResource(0)).thenReturn(marker);
 		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, SECOND, IControllableStorage.class)).thenReturn(Optional.of(firstLoaded));
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, third, IControllableStorage.class)).thenReturn(Optional.of(lastLoaded));
 
-			ItemResource result = controller.getResource(0);
+			ItemVariant result = controller.getResource(0);
 
 			assertSame(marker, result);
 		}
@@ -398,14 +398,14 @@ class ControllerLinkedStorageLifecycleTest {
 		IControllableStorage added = storage(SECOND, group, 4);
 		when(added.canBeConnected()).thenReturn(true);
 		when(added.hasStorageData()).thenReturn(true);
-		ItemResource marker = ItemResource.of(Items.DIAMOND);
+		ItemVariant marker = ItemVariant.of(Items.DIAMOND);
 		when(added.getStorageWrapper().getInventoryForInputOutput().getResource(0)).thenReturn(marker);
 		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, SECOND, IControllerBoundable.class)).thenReturn(Optional.of(added));
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, SECOND, IControllableStorage.class)).thenReturn(Optional.of(added));
 
 			controller.addStorage(SECOND);
-			ItemResource result = controller.getResource(0);
+			ItemVariant result = controller.getResource(0);
 
 			assertSame(marker, result);
 			assertEquals(List.of(FIRST, SECOND), controller.members(FIRST));
@@ -428,13 +428,13 @@ class ControllerLinkedStorageLifecycleTest {
 		IControllableStorage first = storage(FIRST, group, 9);
 		IControllableStorage second = storage(SECOND, group, 9);
 		IControllableStorage following = storage(next, null, 3);
-		ItemResource marker = ItemResource.of(Items.DIAMOND);
+		ItemVariant marker = ItemVariant.of(Items.DIAMOND);
 		when(following.getStorageWrapper().getInventoryForInputOutput().getResource(0)).thenReturn(marker);
 		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, FIRST, IControllableStorage.class)).thenReturn(Optional.of(first));
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, SECOND, IControllableStorage.class)).thenReturn(Optional.of(second));
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, next, IControllableStorage.class)).thenReturn(Optional.of(following));
-			controller.onLoad();
+			controller.setLevel(level);
 			assertEquals(12, controller.size());
 			assertSame(marker, controller.getResource(9));
 			verify(first).registerController(controller);
@@ -454,7 +454,7 @@ class ControllerLinkedStorageLifecycleTest {
 		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, FIRST, IControllableStorage.class)).thenReturn(Optional.of(first));
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, SECOND, IControllableStorage.class)).thenReturn(Optional.of(second));
-			controller.onLoad();
+			controller.setLevel(level);
 			controller.removeStorage(FIRST);
 			assertEquals(List.of(SECOND), controller.getStoragePositions());
 			assertEquals(List.of(SECOND), controller.members(SECOND));
@@ -505,12 +505,12 @@ class ControllerLinkedStorageLifecycleTest {
 		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, FIRST, IControllableStorage.class)).thenReturn(Optional.of(first));
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, SECOND, IControllableStorage.class)).thenReturn(Optional.of(second));
-			controller.onLoad();
+			controller.setLevel(level);
 			controller.onChunkUnloaded();
 			assertEquals(List.of(FIRST, SECOND), controller.members(FIRST));
 			verify(first).unregisterControllerListeners();
 			verify(second, never()).registerController(controller);
-			controller.onLoad();
+			controller.setLevel(level);
 			assertEquals(List.of(FIRST, SECOND), controller.members(FIRST));
 			verify(first, times(2)).registerController(controller);
 			verify(second, never()).registerController(controller);
@@ -545,19 +545,19 @@ class ControllerLinkedStorageLifecycleTest {
 		when(level.getGameTime()).thenReturn(0L, 20L);
 		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, FIRST, IControllableStorage.class)).thenReturn(Optional.of(storage));
-			controller.onLoad();
+			controller.setLevel(level);
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, FIRST, IControllableStorage.class)).thenReturn(Optional.empty());
 			world.when(() -> WorldHelper.isChunkLoaded(level, FIRST)).thenReturn(false);
 
-			ItemResource first = controller.getResource(0);
-			ItemResource second = controller.getResource(0);
+			ItemVariant first = controller.getResource(0);
+			ItemVariant second = controller.getResource(0);
 			int inserted;
-			try (Transaction tx = Transaction.openRoot()) {
-				inserted = controller.insert(0, ItemResource.of(Items.DIAMOND), 1, tx);
+			try (Transaction tx = Transaction.openOuter()) {
+				inserted = controller.insert(0, ItemVariant.of(Items.DIAMOND), 1, tx);
 			}
 
-			assertTrue(first.isEmpty());
-			assertTrue(second.isEmpty());
+			assertTrue(first.isBlank());
+			assertTrue(second.isBlank());
 			assertEquals(0, inserted);
 			assertEquals(List.of(FIRST), controller.getStoragePositions());
 			assertEquals(List.of(FIRST, SECOND), controller.members(FIRST));
@@ -578,15 +578,15 @@ class ControllerLinkedStorageLifecycleTest {
 			world.when(() -> WorldHelper.isChunkLoaded(level, FIRST)).thenReturn(false);
 			world.when(() -> WorldHelper.isChunkLoaded(level, SECOND)).thenReturn(false);
 
-			ItemResource first = controller.getResource(0);
-			ItemResource second = controller.getResource(0);
+			ItemVariant first = controller.getResource(0);
+			ItemVariant second = controller.getResource(0);
 			int inserted;
-			try (Transaction tx = Transaction.openRoot()) {
-				inserted = controller.insert(0, ItemResource.of(Items.DIAMOND), 1, tx);
+			try (Transaction tx = Transaction.openOuter()) {
+				inserted = controller.insert(0, ItemVariant.of(Items.DIAMOND), 1, tx);
 			}
 
-			assertTrue(first.isEmpty());
-			assertTrue(second.isEmpty());
+			assertTrue(first.isBlank());
+			assertTrue(second.isBlank());
 			assertEquals(0, inserted);
 			assertEquals(List.of(FIRST), controller.getStoragePositions());
 			assertEquals(List.of(FIRST, SECOND), controller.members(FIRST));
@@ -606,14 +606,14 @@ class ControllerLinkedStorageLifecycleTest {
 		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, FIRST, IControllableStorage.class)).thenReturn(Optional.of(storage));
 			world.when(() -> WorldHelper.isChunkLoaded(level, FIRST)).thenReturn(true);
-			controller.onLoad();
+			controller.setLevel(level);
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, FIRST, IControllableStorage.class)).thenReturn(Optional.empty());
 
-			ItemResource first = controller.getResource(0);
-			ItemResource second = controller.getResource(0);
+			ItemVariant first = controller.getResource(0);
+			ItemVariant second = controller.getResource(0);
 
-			assertTrue(first.isEmpty());
-			assertTrue(second.isEmpty());
+			assertTrue(first.isBlank());
+			assertTrue(second.isBlank());
 			assertTrue(controller.getStoragePositions().isEmpty());
 			assertEquals(0, controller.size());
 		}
@@ -631,14 +631,14 @@ class ControllerLinkedStorageLifecycleTest {
 		try (MockedStatic<WorldHelper> world = mockStatic(WorldHelper.class)) {
 			world.when(() -> WorldHelper.getLoadedBlockEntity(level, FIRST, IControllableStorage.class)).thenReturn(Optional.of(storage));
 			world.when(() -> WorldHelper.isChunkLoaded(level, FIRST)).thenReturn(true);
-			controller.onLoad();
+			controller.setLevel(level);
 			when(inventory.size()).thenReturn(1);
 
-			ItemResource first = controller.getResource(3);
-			ItemResource second = controller.getResource(3);
+			ItemVariant first = controller.getResource(3);
+			ItemVariant second = controller.getResource(3);
 
-			assertTrue(first.isEmpty());
-			assertTrue(second.isEmpty());
+			assertTrue(first.isBlank());
+			assertTrue(second.isBlank());
 			assertEquals(0, controller.size());
 		}
 	}

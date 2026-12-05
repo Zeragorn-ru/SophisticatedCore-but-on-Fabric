@@ -89,7 +89,7 @@ class EnderLinkerItemIntegrationTest {
 
 		@Override
 		public void bindEndpoint(ServerLevel level, ItemStack stack, LinkedStorageEndpointData endpoint) {
-			stack.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT, endpoint);
+			stack.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get(), endpoint);
 		}
 
 		@Override
@@ -348,9 +348,9 @@ class EnderLinkerItemIntegrationTest {
 		assertEquals(linkerCount == 1 ? 1 : linkerCount - 1, linker.getCount());
 		ItemStack boundLinker = linkerCount == 1 ? linker : deliveredStacks().stream().filter(stack -> stack.is(Items.BLAZE_ROD)).findFirst().orElseThrow();
 		assertEquals(1, boundLinker.getCount());
-		assertEquals(groupId, boundLinker.get(ModCoreDataComponents.ENDER_LINKER_TARGET).groupId());
-		assertEquals(linkerCount == 1, linker.has(ModCoreDataComponents.ENDER_LINKER_TARGET));
-		Mockito.verify(manager).createGroup(Mockito.eq(player.getUUID()), Mockito.eq(linked.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT).endpointId()),
+		assertEquals(groupId, boundLinker.get(ModCoreDataComponents.ENDER_LINKER_TARGET.get()).groupId());
+		assertEquals(linkerCount == 1, linker.has(ModCoreDataComponents.ENDER_LINKER_TARGET.get()));
+		Mockito.verify(manager).createGroup(Mockito.eq(player.getUUID()), Mockito.eq(linked.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get()).endpointId()),
 				Mockito.any(), Mockito.any());
 		Mockito.verify(manager, Mockito.never()).registerEndpoint(Mockito.any(), Mockito.any());
 	}
@@ -358,7 +358,7 @@ class EnderLinkerItemIntegrationTest {
 	private void assertSecondaryLinked(ItemStack originalEndpoint, int linkerCount) {
 		ItemStack linked = assertSingleEndpointLinked(originalEndpoint);
 		assertEquals(linkerCount - 1, linker.getCount());
-		Mockito.verify(manager).registerEndpoint(groupId, linked.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT).endpointId());
+		Mockito.verify(manager).registerEndpoint(groupId, linked.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get()).endpointId());
 		Mockito.verify(manager, Mockito.never()).createGroup(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
 	}
 
@@ -369,7 +369,7 @@ class EnderLinkerItemIntegrationTest {
 		ItemStack linked = linkedEndpoints.getFirst();
 		assertEquals(1, linked.getCount());
 		assertEquals(originalEndpoint.getHoverName(), linked.getHoverName());
-		LinkedStorageEndpointData endpointData = linked.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
+		LinkedStorageEndpointData endpointData = linked.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get());
 		assertNotNull(endpointData);
 		assertEquals(groupId, endpointData.groupId());
 		return linked;
@@ -391,7 +391,7 @@ class EnderLinkerItemIntegrationTest {
 	}
 
 	private void bindLinker() {
-		linker.set(ModCoreDataComponents.ENDER_LINKER_TARGET, new EnderLinkerTargetData(groupId, Component.empty()));
+		linker.set(ModCoreDataComponents.ENDER_LINKER_TARGET.get(), new EnderLinkerTargetData(groupId, Component.empty()));
 	}
 
 	private static Stream<Params> linkerStacks() {

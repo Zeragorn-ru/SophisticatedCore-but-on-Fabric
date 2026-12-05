@@ -10,11 +10,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.transfer.access.ItemAccess;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.renderdata.RenderData;
@@ -62,11 +61,11 @@ class TankUpgradeWrapperTest {
 		List<ItemStack> saves = new ArrayList<>();
 		List<RenderData.TankRenderData> renders = new ArrayList<>();
 		TankUpgradeWrapper wrapper = createWrapper(new ItemStack(Items.STICK), saves, renders);
-		FluidResource water = FluidResource.of(new FluidStack(Fluids.WATER, 1000));
+		FluidVariant water = FluidVariant.of(Fluids.WATER);
 
-		try (Transaction outer = Transaction.openRoot()) {
+		try (Transaction outer = Transaction.openOuter()) {
 			assertEquals(500, wrapper.insert(water, 500, outer, true));
-			try (Transaction nested = Transaction.open(outer)) {
+			try (Transaction nested = Transaction.openNested(outer)) {
 				assertEquals(250, wrapper.insert(water, 250, nested, true));
 				nested.commit();
 			}
@@ -85,11 +84,11 @@ class TankUpgradeWrapperTest {
 		List<ItemStack> saves = new ArrayList<>();
 		List<RenderData.TankRenderData> renders = new ArrayList<>();
 		TankUpgradeWrapper wrapper = createWrapper(new ItemStack(Items.STICK), saves, renders);
-		FluidResource water = FluidResource.of(new FluidStack(Fluids.WATER, 1000));
+		FluidVariant water = FluidVariant.of(Fluids.WATER);
 
-		try (Transaction outer = Transaction.openRoot()) {
+		try (Transaction outer = Transaction.openOuter()) {
 			wrapper.insert(water, 500, outer, true);
-			try (Transaction nested = Transaction.open(outer)) {
+			try (Transaction nested = Transaction.openNested(outer)) {
 				wrapper.extract(water, 200, nested, true);
 			}
 			assertEquals(500, wrapper.getAmount());
@@ -99,7 +98,7 @@ class TankUpgradeWrapperTest {
 
 		assertEquals(1, saves.size());
 		assertEquals(1, renders.size());
-		assertEquals(500, TankUpgradeWrapper.getContents(wrapper.getUpgradeStack()).getAmount());
+		assertEquals(500, TankUpgradeWrapper.getContents(wrapper.getUpgradeStack()).amount());
 	}
 
 	@ParameterizedTest
@@ -222,7 +221,7 @@ class TankUpgradeWrapperTest {
 		createWrapper(upgrade, saves, new ArrayList<>());
 
 		assertEquals(1, saves.size());
-		assertEquals(expected.get(DataComponents.CONTAINER), saves.get(saves.size() - 1).get(ModCoreDataComponents.LENIENT_CONTAINER));
+		assertEquals(expected.get(DataComponents.CONTAINER), saves.get(saves.size() - 1).get(ModCoreDataComponents.LENIENT_CONTAINER.get()));
 	}
 
 	@ParameterizedTest
@@ -255,20 +254,20 @@ class TankUpgradeWrapperTest {
 		List<ItemStack> saves = new ArrayList<>();
 		List<RenderData.TankRenderData> renders = new ArrayList<>();
 		TankUpgradeWrapper wrapper = createWrapper(new ItemStack(Items.STICK), saves, renders);
-		ItemContainerContents originalContents = wrapper.getUpgradeStack().getOrDefault(ModCoreDataComponents.LENIENT_CONTAINER, ItemContainerContents.EMPTY);
+		ItemContainerContents originalContents = wrapper.getUpgradeStack().getOrDefault(ModCoreDataComponents.LENIENT_CONTAINER.get(), ItemContainerContents.EMPTY);
 
 		if (outcome == TransactionOutcome.ROOT_ABORT) {
-			try (Transaction tx = Transaction.openRoot()) {
+			try (Transaction tx = Transaction.openOuter()) {
 				setThenTransfer(wrapper, insert, tx);
 			}
 		} else if (outcome == TransactionOutcome.ROOT_COMMIT) {
-			try (Transaction tx = Transaction.openRoot()) {
+			try (Transaction tx = Transaction.openOuter()) {
 				setThenTransfer(wrapper, insert, tx);
 				tx.commit();
 			}
 		} else {
-			try (Transaction outer = Transaction.openRoot()) {
-				try (Transaction nested = Transaction.open(outer)) {
+			try (Transaction outer = Transaction.openOuter()) {
+				try (Transaction nested = Transaction.openNested(outer)) {
 					setThenTransfer(wrapper, insert, nested);
 					if (outcome == TransactionOutcome.NESTED_COMMIT_ROOT_ABORT) {
 						nested.commit();
@@ -287,7 +286,7 @@ class TankUpgradeWrapperTest {
 			assertEquals(expectedCount, createWrapper(saves.getLast()).getInventory().getStackInSlot(TankUpgradeWrapper.INPUT_RESULT_SLOT).getCount());
 		} else {
 			assertTrue(wrapper.getInventory().getStackInSlot(TankUpgradeWrapper.INPUT_RESULT_SLOT).isEmpty());
-			assertEquals(originalContents, wrapper.getUpgradeStack().getOrDefault(ModCoreDataComponents.LENIENT_CONTAINER, ItemContainerContents.EMPTY));
+			assertEquals(originalContents, wrapper.getUpgradeStack().getOrDefault(ModCoreDataComponents.LENIENT_CONTAINER.get(), ItemContainerContents.EMPTY));
 			assertTrue(saves.isEmpty());
 		}
 		assertTrue(renders.isEmpty());
@@ -301,7 +300,7 @@ class TankUpgradeWrapperTest {
 	}
 
 	private static void setThenTransfer(TankUpgradeWrapper wrapper, boolean insert, Transaction tx) {
-		ItemResource dirt = ItemResource.of(new ItemStack(Items.DIRT));
+		ItemVariant dirt = ItemVariant.of(new ItemStack(Items.DIRT));
 		wrapper.getInventory().setStackInSlot(TankUpgradeWrapper.INPUT_RESULT_SLOT, new ItemStack(Items.DIRT, 3), tx);
 		if (insert) {
 			wrapper.getInventory().insert(TankUpgradeWrapper.INPUT_RESULT_SLOT, dirt, 2, tx);
@@ -318,14 +317,14 @@ class TankUpgradeWrapperTest {
 	void setPersistsDirectItemWritesAndRetainsSuperclassValidation() {
 		List<ItemStack> saves = new ArrayList<>();
 		TankUpgradeWrapper wrapper = createWrapper(new ItemStack(Items.STICK), saves, new ArrayList<>());
-		ItemResource dirt = ItemResource.of(new ItemStack(Items.DIRT));
+		ItemVariant dirt = ItemVariant.of(new ItemStack(Items.DIRT));
 
 		wrapper.getInventory().set(TankUpgradeWrapper.INPUT_RESULT_SLOT, dirt, 2);
 		wrapper.getInventory().set(TankUpgradeWrapper.INPUT_RESULT_SLOT, dirt, 2);
 
 		assertEquals(1, saves.size());
 		assertEquals(2, createWrapper(saves.getLast()).getInventory().getStackInSlot(TankUpgradeWrapper.INPUT_RESULT_SLOT).getCount());
-		assertThrows(IllegalArgumentException.class, () -> wrapper.getInventory().set(TankUpgradeWrapper.INPUT_RESULT_SLOT, ItemResource.EMPTY, 1));
+		assertThrows(IllegalArgumentException.class, () -> wrapper.getInventory().set(TankUpgradeWrapper.INPUT_RESULT_SLOT, ItemVariant.blank(), 1));
 		assertThrows(IllegalArgumentException.class, () -> wrapper.getInventory().set(TankUpgradeWrapper.INPUT_RESULT_SLOT, dirt, -1));
 		assertEquals(1, saves.size());
 	}
@@ -334,11 +333,11 @@ class TankUpgradeWrapperTest {
 	void mixedFluidAndItemCommitPersistsOnceAndReconstructs() {
 		List<ItemStack> saves = new ArrayList<>();
 		TankUpgradeWrapper wrapper = createWrapper(new ItemStack(Items.STICK), saves, new ArrayList<>());
-		FluidResource water = FluidResource.of(new FluidStack(Fluids.WATER, 1000));
+		FluidVariant water = FluidVariant.of(Fluids.WATER);
 
-		try (Transaction tx = Transaction.openRoot()) {
+		try (Transaction tx = Transaction.openOuter()) {
 			wrapper.insert(water, 1000, tx, true);
-			wrapper.getInventory().insert(TankUpgradeWrapper.INPUT_RESULT_SLOT, ItemResource.of(new ItemStack(Items.DIRT)), 2, tx);
+			wrapper.getInventory().insert(TankUpgradeWrapper.INPUT_RESULT_SLOT, ItemVariant.of(new ItemStack(Items.DIRT)), 2, tx);
 			tx.commit();
 		}
 
@@ -351,12 +350,12 @@ class TankUpgradeWrapperTest {
 	@Test
 	void nestedItemCommitRollsBackWithRootFluidAbort() {
 		TankUpgradeWrapper wrapper = createWrapper(new ItemStack(Items.STICK));
-		FluidResource water = FluidResource.of(new FluidStack(Fluids.WATER, 1000));
+		FluidVariant water = FluidVariant.of(Fluids.WATER);
 
-		try (Transaction outer = Transaction.openRoot()) {
+		try (Transaction outer = Transaction.openOuter()) {
 			wrapper.insert(water, 1000, outer, true);
-			try (Transaction nested = Transaction.open(outer)) {
-				wrapper.getInventory().insert(TankUpgradeWrapper.INPUT_RESULT_SLOT, ItemResource.of(new ItemStack(Items.DIRT)), 1, nested);
+			try (Transaction nested = Transaction.openNested(outer)) {
+				wrapper.getInventory().insert(TankUpgradeWrapper.INPUT_RESULT_SLOT, ItemVariant.of(new ItemStack(Items.DIRT)), 1, nested);
 				nested.commit();
 			}
 		}
@@ -369,12 +368,12 @@ class TankUpgradeWrapperTest {
 	void nestedItemAbortDoesNotPreventOuterFluidCommit() {
 		List<ItemStack> saves = new ArrayList<>();
 		TankUpgradeWrapper wrapper = createWrapper(new ItemStack(Items.STICK), saves, new ArrayList<>());
-		FluidResource water = FluidResource.of(new FluidStack(Fluids.WATER, 1000));
+		FluidVariant water = FluidVariant.of(Fluids.WATER);
 
-		try (Transaction outer = Transaction.openRoot()) {
+		try (Transaction outer = Transaction.openOuter()) {
 			wrapper.insert(water, 1000, outer, true);
-			try (Transaction nested = Transaction.open(outer)) {
-				wrapper.getInventory().insert(TankUpgradeWrapper.INPUT_RESULT_SLOT, ItemResource.of(new ItemStack(Items.DIRT)), 1, nested);
+			try (Transaction nested = Transaction.openNested(outer)) {
+				wrapper.getInventory().insert(TankUpgradeWrapper.INPUT_RESULT_SLOT, ItemVariant.of(new ItemStack(Items.DIRT)), 1, nested);
 			}
 			outer.commit();
 		}
@@ -449,7 +448,7 @@ class TankUpgradeWrapperTest {
 	@Test
 	void itemWritesPreserveTrailingContainerContents() {
 		ItemStack upgrade = new ItemStack(Items.STICK);
-		upgrade.set(ModCoreDataComponents.LENIENT_CONTAINER,
+		upgrade.set(ModCoreDataComponents.LENIENT_CONTAINER.get(),
 				ItemContainerContents.fromItems(List.of(ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, new ItemStack(Items.STICK, 7))));
 		List<ItemStack> saves = new ArrayList<>();
 		TankUpgradeWrapper wrapper = createWrapper(upgrade, saves, new ArrayList<>());
@@ -457,31 +456,27 @@ class TankUpgradeWrapperTest {
 		wrapper.getInventory().setStackInSlot(TankUpgradeWrapper.INPUT_RESULT_SLOT, new ItemStack(Items.DIRT));
 
 		NonNullList<ItemStack> persisted = NonNullList.withSize(5, ItemStack.EMPTY);
-		saves.getLast().get(ModCoreDataComponents.LENIENT_CONTAINER).copyInto(persisted);
+		saves.getLast().get(ModCoreDataComponents.LENIENT_CONTAINER.get()).copyInto(persisted);
 		assertTrue(ItemStack.matches(new ItemStack(Items.STICK, 7), persisted.get(4)));
 	}
 
 	private static TankUpgradeWrapper createWrapper(ItemStack upgrade, List<ItemStack> saves, List<RenderData.TankRenderData> renders) {
 		TankUpgradeItem item = mock(TankUpgradeItem.class);
-		when(item.getTankCapacity(org.mockito.ArgumentMatchers.any())).thenReturn(4000);
+		when(item.getTankCapacity(org.mockito.ArgumentMatchers.any())).thenReturn(4000L);
 		ItemStack realStack = new ItemStack(Items.STICK);
 		ItemStack tankStack = mock(ItemStack.class, delegatesTo(realStack));
 		when(tankStack.getItem()).thenReturn(item);
 		if (upgrade.has(DataComponents.CONTAINER)) {
 			tankStack.set(DataComponents.CONTAINER, upgrade.get(DataComponents.CONTAINER));
 		}
-		if (upgrade.has(ModCoreDataComponents.LENIENT_CONTAINER)) {
-			tankStack.set(ModCoreDataComponents.LENIENT_CONTAINER, upgrade.get(ModCoreDataComponents.LENIENT_CONTAINER));
+		if (upgrade.has(ModCoreDataComponents.LENIENT_CONTAINER.get())) {
+			tankStack.set(ModCoreDataComponents.LENIENT_CONTAINER.get(), upgrade.get(ModCoreDataComponents.LENIENT_CONTAINER.get()));
 		}
-		if (upgrade.has(ModCoreDataComponents.FLUID_CONTENTS)) {
-			tankStack.set(ModCoreDataComponents.FLUID_CONTENTS, upgrade.get(ModCoreDataComponents.FLUID_CONTENTS));
+		if (upgrade.has(ModCoreDataComponents.FLUID_CONTENTS.get())) {
+			tankStack.set(ModCoreDataComponents.FLUID_CONTENTS.get(), upgrade.get(ModCoreDataComponents.FLUID_CONTENTS.get()));
 		}
-		ItemAccess realAccess = ItemAccess.forStack(realStack);
-		try (MockedStatic<ItemAccess> accesses = mockStatic(ItemAccess.class, org.mockito.Mockito.CALLS_REAL_METHODS)) {
-			accesses.when(() -> ItemAccess.forStack(tankStack)).thenReturn(realAccess);
-			TankUpgradeWrapper wrapper = new TankUpgradeWrapper(mock(IStorageWrapper.class), tankStack, saves::add);
-			wrapper.setTankRenderDataUpdateCallback(renders::add);
-			return wrapper;
-		}
+		TankUpgradeWrapper wrapper = new TankUpgradeWrapper(mock(IStorageWrapper.class), tankStack, saves::add);
+		wrapper.setTankRenderDataUpdateCallback(renders::add);
+		return wrapper;
 	}
 }

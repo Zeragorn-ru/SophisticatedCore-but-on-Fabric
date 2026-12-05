@@ -2,7 +2,9 @@ package net.p3pp3rf1y.sophisticatedcore.upgrades.tank;
 
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
+import net.minecraft.world.level.material.Fluids;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeSlotChangeResult;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
@@ -22,11 +24,10 @@ class TankUpgradeItemTest {
 	void canSwapUpgradeForRejectsSameTankWithContentsAboveTargetCapacity() {
 		TankUpgradeItem tankUpgrade = mock(TankUpgradeItem.class, CALLS_REAL_METHODS);
 		ItemStack upgradeStack = mock(ItemStack.class);
-		SimpleFluidContent contents = mock(SimpleFluidContent.class);
+		ResourceAmount<FluidVariant> contents = new ResourceAmount<>(FluidVariant.of(Fluids.WATER), 40_001);
 		when(upgradeStack.getItem()).thenReturn(tankUpgrade);
-		when(upgradeStack.getOrDefault(ModCoreDataComponents.FLUID_CONTENTS, SimpleFluidContent.EMPTY)).thenReturn(contents);
-		when(contents.getAmount()).thenReturn(40_001);
-		doReturn(40_000).when(tankUpgrade).getTankCapacity(any());
+		when(upgradeStack.getOrDefault(ModCoreDataComponents.FLUID_CONTENTS.get(), new ResourceAmount<>(FluidVariant.blank(), 0))).thenReturn(contents);
+		doReturn(40_000L).when(tankUpgrade).getTankCapacity(any());
 
 		UpgradeSlotChangeResult result = tankUpgrade.canSwapUpgradeFor(upgradeStack, 0, mock(IStorageWrapper.class), false);
 

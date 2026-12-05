@@ -9,8 +9,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -46,16 +46,16 @@ class FluidFilterLogicTest {
 		FluidFilterLogic fluidFilter = new FluidFilterLogic(1, upgrade, ignored -> {
 		}, false);
 
-		assertFalse(fluidFilter.fluidMatches(new FluidStack(Fluids.WATER, 1_000)));
-		assertFalse(fluidFilter.fluidMatches(FluidResource.of(Fluids.WATER)));
+		assertFalse(fluidFilter.fluidMatches(new ResourceAmount<>(FluidVariant.of(Fluids.WATER), 1_000)));
+		assertFalse(fluidFilter.fluidMatches(FluidVariant.of(Fluids.WATER)));
 
-		fluidFilter.setFluid(0, new FluidStack(Fluids.WATER, 1_000));
+		fluidFilter.setFluid(0, new ResourceAmount<>(FluidVariant.of(Fluids.WATER), 1_000));
 		FluidFilterLogic reloadedFilter = new FluidFilterLogic(1, upgrade, ignored -> {
 		}, false);
 
-		assertTrue(reloadedFilter.fluidMatches(new FluidStack(Fluids.WATER, 1_000)));
-		assertTrue(reloadedFilter.fluidMatches(FluidResource.of(Fluids.WATER)));
-		assertFalse(reloadedFilter.fluidMatches(new FluidStack(Fluids.LAVA, 1_000)));
+		assertTrue(reloadedFilter.fluidMatches(new ResourceAmount<>(FluidVariant.of(Fluids.WATER), 1_000)));
+		assertTrue(reloadedFilter.fluidMatches(FluidVariant.of(Fluids.WATER)));
+		assertFalse(reloadedFilter.fluidMatches(new ResourceAmount<>(FluidVariant.of(Fluids.LAVA), 1_000)));
 	}
 
 	@Test

@@ -12,9 +12,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
@@ -76,20 +76,20 @@ class VoidUpgradeWrapperTest {
 	@Test
 	void tickSkipsQueuedSlotThatBecameEmptyBeforeTick() {
 		InventoryHandler inventoryHandler = mock(InventoryHandler.class);
-		when(inventoryHandler.getResource(0)).thenReturn(ItemResource.of(Items.DIAMOND), ItemResource.EMPTY);
+		when(inventoryHandler.getResource(0)).thenReturn(ItemVariant.of(Items.DIAMOND), ItemVariant.blank());
 		when(inventoryHandler.getAmountAsInt(0)).thenReturn(0);
 		VoidUpgradeWrapper wrapper = getVoidUpgradeWrapper(inventoryHandler);
 
 		wrapper.onSlotChange(inventoryHandler, 0);
 		wrapper.tick(null, null, BlockPos.ZERO);
 
-		verify(inventoryHandler, never()).extract(anyInt(), any(ItemResource.class), anyInt(), any(TransactionContext.class));
+		verify(inventoryHandler, never()).extract(anyInt(), any(ItemVariant.class), anyInt(), any(TransactionContext.class));
 	}
 
 	@Test
 	void onSlotChangeDoesNotQueueEmptySlot() {
 		InventoryHandler inventoryHandler = mock(InventoryHandler.class);
-		when(inventoryHandler.getResource(0)).thenReturn(ItemResource.EMPTY);
+		when(inventoryHandler.getResource(0)).thenReturn(ItemVariant.blank());
 		IStorageWrapper storageWrapper = mock(IStorageWrapper.class);
 		VoidUpgradeWrapper wrapper = getVoidUpgradeWrapper(storageWrapper);
 
@@ -105,13 +105,13 @@ class VoidUpgradeWrapperTest {
 		wrapper.getFilterLogic().setAllowList(true);
 		wrapper.getFilterLogic().getFilterHandler().setStackInSlot(0, new ItemStack(Items.WATER_BUCKET));
 
-		assertTrue(wrapper.shouldVoidFluid(FluidResource.of(Fluids.WATER), VoidType.ALWAYS));
-		assertFalse(wrapper.shouldVoidFluid(FluidResource.of(Fluids.LAVA), VoidType.ALWAYS));
+		assertTrue(wrapper.shouldVoidFluid(FluidVariant.of(Fluids.WATER), VoidType.ALWAYS));
+		assertFalse(wrapper.shouldVoidFluid(FluidVariant.of(Fluids.LAVA), VoidType.ALWAYS));
 
 		wrapper.getFilterLogic().getFilterHandler().setStackInSlot(0, new ItemStack(Items.LAVA_BUCKET));
 
-		assertFalse(wrapper.shouldVoidFluid(FluidResource.of(Fluids.WATER), VoidType.ALWAYS));
-		assertTrue(wrapper.shouldVoidFluid(FluidResource.of(Fluids.LAVA), VoidType.ALWAYS));
+		assertFalse(wrapper.shouldVoidFluid(FluidVariant.of(Fluids.WATER), VoidType.ALWAYS));
+		assertTrue(wrapper.shouldVoidFluid(FluidVariant.of(Fluids.LAVA), VoidType.ALWAYS));
 	}
 
 	@Test
@@ -120,13 +120,13 @@ class VoidUpgradeWrapperTest {
 		wrapper.getFilterLogic().getFilterHandler().setStackInSlot(0, new ItemStack(Items.LAVA_BUCKET));
 		wrapper.getFilterLogic().setAllowList(false);
 
-		assertFalse(wrapper.shouldVoidFluid(FluidResource.of(Fluids.LAVA), VoidType.ALWAYS));
-		assertTrue(wrapper.shouldVoidFluid(FluidResource.of(Fluids.WATER), VoidType.ALWAYS));
+		assertFalse(wrapper.shouldVoidFluid(FluidVariant.of(Fluids.LAVA), VoidType.ALWAYS));
+		assertTrue(wrapper.shouldVoidFluid(FluidVariant.of(Fluids.WATER), VoidType.ALWAYS));
 	}
 
 	@Test
 	void shouldVoidFluidSkipsEmptyContainedFilters() {
-		assertTrue(getVoidUpgradeWrapper().shouldVoidFluid(FluidResource.of(Fluids.WATER), VoidType.ALWAYS));
+		assertTrue(getVoidUpgradeWrapper().shouldVoidFluid(FluidVariant.of(Fluids.WATER), VoidType.ALWAYS));
 	}
 
 	@Test
@@ -135,7 +135,7 @@ class VoidUpgradeWrapperTest {
 
 		wrapper.getFilterLogic().setAllowByDefault(false);
 
-		assertTrue(wrapper.getFilterLogic().matchesFilter(ItemResource.of(Items.DIAMOND)));
+		assertTrue(wrapper.getFilterLogic().matchesFilter(ItemVariant.of(Items.DIAMOND)));
 	}
 
 	@Test
@@ -145,7 +145,7 @@ class VoidUpgradeWrapperTest {
 
 		wrapper.getFilterLogic().setAllowByDefault(false);
 
-		assertFalse(wrapper.getFilterLogic().matchesFilter(ItemResource.of(Items.DIAMOND)));
+		assertFalse(wrapper.getFilterLogic().matchesFilter(ItemVariant.of(Items.DIAMOND)));
 	}
 
 	private static VoidUpgradeWrapper getVoidUpgradeWrapper(InventoryHandler inventoryHandler) {
@@ -180,10 +180,10 @@ class VoidUpgradeWrapperTest {
 		when(upgrade.getItem()).thenReturn(upgradeItem);
 		when(upgrade.getOrDefault(anyDataComponentSupplier(), any())).thenAnswer(invocation -> {
 			Supplier<?> component = invocation.getArgument(0);
-			if (component == ModCoreDataComponents.SHOULD_WORK_IN_GUI) {
+			if (component == ModCoreDataComponents.SHOULD_WORK_IN_GUI.get()) {
 				return true;
 			}
-			if (component == ModCoreDataComponents.FILTER_ATTRIBUTES) {
+			if (component == ModCoreDataComponents.FILTER_ATTRIBUTES.get()) {
 				return components.getOrDefault(component, useBlockListFilterAttributesDefault ? BLOCK_LIST_FILTER_ATTRIBUTES : invocation.getArgument(1));
 			}
 			return components.getOrDefault(component, invocation.getArgument(1));
@@ -196,12 +196,12 @@ class VoidUpgradeWrapperTest {
 	}
 
 	@SuppressWarnings("unchecked")
-	private static <T> Supplier<? extends DataComponentType<? extends T>> anyDataComponentSupplier() {
-		return (Supplier<? extends DataComponentType<? extends T>>) any(Supplier.class);
+	private static <T> DataComponentType<? extends T> anyDataComponentSupplier() {
+		return (DataComponentType<? extends T>) any(DataComponentType.class);
 	}
 
 	@SuppressWarnings("unchecked")
-	private static Supplier<? extends DataComponentType<Object>> anySetDataComponentSupplier() {
-		return (Supplier<? extends DataComponentType<Object>>) any(Supplier.class);
+	private static DataComponentType<Object> anySetDataComponentSupplier() {
+		return (DataComponentType<Object>) any(DataComponentType.class);
 	}
 }

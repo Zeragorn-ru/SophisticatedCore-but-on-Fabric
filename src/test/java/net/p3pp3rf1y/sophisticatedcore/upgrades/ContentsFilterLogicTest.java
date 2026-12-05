@@ -7,7 +7,7 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ISlotTracker;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
@@ -38,7 +38,7 @@ class ContentsFilterLogicTest {
 	@Test
 	void matchesFilterRejectsEmptyStacksAndResourcesWhenMatchingContentsByMod() {
 		ContentsFilterLogic filter = contentsFilter(PrimaryMatch.MOD);
-		ItemResource emptyResource = ItemResource.of(ItemStack.EMPTY);
+		ItemVariant emptyResource = ItemVariant.of(ItemStack.EMPTY);
 		ItemStack diamond = new ItemStack(Items.DIAMOND);
 
 		boolean emptyStackMatches = filter.matchesFilter(ItemStack.EMPTY);

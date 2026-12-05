@@ -8,8 +8,8 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.stack.StackUpgradeConfig;
 import net.p3pp3rf1y.sophisticatedcore.util.NoopStorageWrapper;
 import org.junit.jupiter.api.Assertions;
@@ -55,7 +55,7 @@ public class InventoryHandlerTest {
 		return new InventoryHandler(initialState.size(), NoopStorageWrapper.INSTANCE, containerContents, () -> {
 		}, slotLimit, stackUpgradeConfigMock) {
 			@Override
-			protected boolean isAllowed(ItemResource resource) {
+			protected boolean isAllowed(ItemVariant resource) {
 				return true;
 			}
 		};
@@ -77,8 +77,8 @@ public class InventoryHandlerTest {
 		InventoryHandler inventoryHandler = initInventoryHandler(Map.of(0, stack(Items.DIAMOND, 60)), 64);
 		setSlotTracker(inventoryHandler, new StalePartialSlotTracker(0, ItemStack.EMPTY));
 
-		try (Transaction tx = Transaction.openRoot()) {
-			Assertions.assertDoesNotThrow(() -> inventoryHandler.insert(ItemResource.of(stack(Items.DIAMOND, 4)), 4, tx));
+		try (Transaction tx = Transaction.openOuter()) {
+			Assertions.assertDoesNotThrow(() -> inventoryHandler.insert(ItemVariant.of(stack(Items.DIAMOND, 4)), 4, tx));
 		}
 	}
 
@@ -87,8 +87,8 @@ public class InventoryHandlerTest {
 		InventoryHandler inventoryHandler = initInventoryHandler(Map.of(0, stack(Items.DIAMOND, 64)), 64);
 		setSlotTracker(inventoryHandler, new StaleFullSlotTracker(0, ItemStack.EMPTY));
 
-		try (Transaction tx = Transaction.openRoot()) {
-			Assertions.assertDoesNotThrow(() -> inventoryHandler.extract(ItemResource.of(stack(Items.DIAMOND, 64)), 64, tx));
+		try (Transaction tx = Transaction.openOuter()) {
+			Assertions.assertDoesNotThrow(() -> inventoryHandler.extract(ItemVariant.of(stack(Items.DIAMOND, 64)), 64, tx));
 		}
 	}
 
@@ -107,8 +107,8 @@ public class InventoryHandlerTest {
 		}, () -> {
 		});
 
-		try (Transaction tx = Transaction.openRoot()) {
-			Assertions.assertEquals(64, inventoryHandler.extract(ItemResource.of(stack(Items.DIAMOND, 64)), 64, tx));
+		try (Transaction tx = Transaction.openOuter()) {
+			Assertions.assertEquals(64, inventoryHandler.extract(ItemVariant.of(stack(Items.DIAMOND, 64)), 64, tx));
 		}
 
 		Assertions.assertEquals(inventoryHandler.getTrackedStacks(), externallyTrackedStacks);
@@ -130,8 +130,8 @@ public class InventoryHandlerTest {
 		}, () -> {
 		});
 
-		try (Transaction tx = Transaction.openRoot()) {
-			Assertions.assertEquals(64, inventoryHandler.extract(ItemResource.of(stack(Items.DIAMOND, 64)), 64, tx));
+		try (Transaction tx = Transaction.openOuter()) {
+			Assertions.assertEquals(64, inventoryHandler.extract(ItemVariant.of(stack(Items.DIAMOND, 64)), 64, tx));
 			tx.commit();
 		}
 
@@ -152,10 +152,10 @@ public class InventoryHandlerTest {
 			listenerEvents.add("remove");
 		}, () -> listenerEvents.add("first-empty"), () -> listenerEvents.add("last-empty"));
 
-		try (Transaction outer = Transaction.openRoot()) {
+		try (Transaction outer = Transaction.openOuter()) {
 			inventoryHandler.beginSlotStacks(outer);
-			try (Transaction child = Transaction.open(outer)) {
-				Assertions.assertEquals(64, inventoryHandler.extract(ItemResource.of(stack(Items.DIAMOND, 64)), 64, child));
+			try (Transaction child = Transaction.openNested(outer)) {
+				Assertions.assertEquals(64, inventoryHandler.extract(ItemVariant.of(stack(Items.DIAMOND, 64)), 64, child));
 			}
 
 			Assertions.assertEquals(64, inventoryHandler.getStackInSlot(0).getCount());
@@ -172,8 +172,8 @@ public class InventoryHandlerTest {
 	void extractPrefersPartialStacks() {
 		InventoryHandler inventoryHandler = initInventoryHandler(Map.of(0, stack(Items.DIAMOND, 32), 1, stack(Items.DIAMOND, 64)), 64);
 
-		try (Transaction tx = Transaction.openRoot()) {
-			Assertions.assertEquals(64, inventoryHandler.extract(ItemResource.of(stack(Items.DIAMOND, 64)), 64, tx));
+		try (Transaction tx = Transaction.openOuter()) {
+			Assertions.assertEquals(64, inventoryHandler.extract(ItemVariant.of(stack(Items.DIAMOND, 64)), 64, tx));
 			tx.commit();
 		}
 
@@ -196,8 +196,8 @@ public class InventoryHandlerTest {
 		ItemStack toInsert = params.stackBeingInserted().copy();
 		int insertedAmount;
 		SlotTrackerSnapshot snapshotBefore = new SlotTrackerSnapshot(slotTracker);
-		try (Transaction tx = Transaction.openRoot()) {
-			insertedAmount = inventoryHandler.insert(ItemResource.of(toInsert), toInsert.getCount(), tx);
+		try (Transaction tx = Transaction.openOuter()) {
+			insertedAmount = (int) inventoryHandler.insert(ItemVariant.of(toInsert), toInsert.getCount(), tx);
 			tx.commit();
 		}
 		SlotTrackerSnapshot snapshotAfter = new SlotTrackerSnapshot(slotTracker);
@@ -223,8 +223,8 @@ public class InventoryHandlerTest {
 
 		int insertedAmount;
 		SlotTrackerSnapshot snapshotBefore = new SlotTrackerSnapshot(slotTracker);
-		try (Transaction tx = Transaction.openRoot()) {
-			insertedAmount = inventoryHandler.insert(params.slotToInsertInto(), ItemResource.of(params.stackBeingInserted()),
+		try (Transaction tx = Transaction.openOuter()) {
+			insertedAmount = (int) inventoryHandler.insert(params.slotToInsertInto(), ItemVariant.of(params.stackBeingInserted()),
 					params.stackBeingInserted().getCount(), tx);
 			tx.commit();
 		}
@@ -254,8 +254,8 @@ public class InventoryHandlerTest {
 
 		int result;
 		SlotTrackerSnapshot snapshotBefore = new SlotTrackerSnapshot(slotTracker);
-		try (Transaction tx = Transaction.openRoot()) {
-			result = inventoryHandler.extract(ItemResource.of(params.stackBeingExtracted()), params.stackBeingExtracted().getCount(), tx);
+		try (Transaction tx = Transaction.openOuter()) {
+			result = (int) inventoryHandler.extract(ItemVariant.of(params.stackBeingExtracted()), params.stackBeingExtracted().getCount(), tx);
 			tx.commit();
 		}
 		SlotTrackerSnapshot snapshotAfter = new SlotTrackerSnapshot(slotTracker);
@@ -283,8 +283,8 @@ public class InventoryHandlerTest {
 
 		int result;
 		SlotTrackerSnapshot snapshotBefore = new SlotTrackerSnapshot(slotTracker);
-		try (Transaction tx = Transaction.openRoot()) {
-			result = inventoryHandler.extract(params.slotToExtractFrom(), ItemResource.of(params.stackBeingExtracted()),
+		try (Transaction tx = Transaction.openOuter()) {
+			result = (int) inventoryHandler.extract(params.slotToExtractFrom(), ItemVariant.of(params.stackBeingExtracted()),
 					params.stackBeingExtracted().getCount(), tx);
 			tx.commit();
 		}
@@ -315,8 +315,8 @@ public class InventoryHandlerTest {
 		ItemStack toInsert = params.stackBeingInserted().copy();
 		int insertedAmount;
 		SlotTrackerSnapshot snapshotBefore = new SlotTrackerSnapshot(slotTracker);
-		try (Transaction tx = Transaction.openRoot()) {
-			insertedAmount = inventoryHandler.insert(ItemResource.of(toInsert), toInsert.getCount(), tx);
+		try (Transaction tx = Transaction.openOuter()) {
+			insertedAmount = (int) inventoryHandler.insert(ItemVariant.of(toInsert), toInsert.getCount(), tx);
 		}
 		SlotTrackerSnapshot snapshotAfter = new SlotTrackerSnapshot(slotTracker);
 
@@ -345,8 +345,8 @@ public class InventoryHandlerTest {
 
 		int insertedAmount;
 		SlotTrackerSnapshot snapshotBefore = new SlotTrackerSnapshot(slotTracker);
-		try (Transaction tx = Transaction.openRoot()) {
-			insertedAmount = inventoryHandler.insert(params.slotToInsertInto(), ItemResource.of(params.stackBeingInserted()),
+		try (Transaction tx = Transaction.openOuter()) {
+			insertedAmount = (int) inventoryHandler.insert(params.slotToInsertInto(), ItemVariant.of(params.stackBeingInserted()),
 					params.stackBeingInserted().getCount(), tx);
 		}
 		SlotTrackerSnapshot snapshotAfter = new SlotTrackerSnapshot(slotTracker);
@@ -377,8 +377,8 @@ public class InventoryHandlerTest {
 
 		int result;
 		SlotTrackerSnapshot snapshotBefore = new SlotTrackerSnapshot(slotTracker);
-		try (Transaction tx = Transaction.openRoot()) {
-			result = inventoryHandler.extract(ItemResource.of(params.stackBeingExtracted()), params.stackBeingExtracted().getCount(), tx);
+		try (Transaction tx = Transaction.openOuter()) {
+			result = (int) inventoryHandler.extract(ItemVariant.of(params.stackBeingExtracted()), params.stackBeingExtracted().getCount(), tx);
 		}
 		SlotTrackerSnapshot snapshotAfter = new SlotTrackerSnapshot(slotTracker);
 
@@ -407,8 +407,8 @@ public class InventoryHandlerTest {
 
 		int result;
 		SlotTrackerSnapshot snapshotBefore = new SlotTrackerSnapshot(slotTracker);
-		try (Transaction tx = Transaction.openRoot()) {
-			result = inventoryHandler.extract(params.slotToExtractFrom(), ItemResource.of(params.stackBeingExtracted()),
+		try (Transaction tx = Transaction.openOuter()) {
+			result = (int) inventoryHandler.extract(params.slotToExtractFrom(), ItemVariant.of(params.stackBeingExtracted()),
 					params.stackBeingExtracted().getCount(), tx);
 		}
 		SlotTrackerSnapshot snapshotAfter = new SlotTrackerSnapshot(slotTracker);

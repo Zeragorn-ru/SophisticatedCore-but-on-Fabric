@@ -13,10 +13,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityTypes;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.base.SnapshotParticipant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.util.ValueIOHelper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -50,7 +50,7 @@ class ControllerBlockEntityBaseTest {
 		int insertedAmountAfterAction;
 
 		// action
-		try (Transaction tx = Transaction.openRoot()) {
+		try (Transaction tx = Transaction.openOuter()) {
 			matchesFilter = controller.hasMatchingFilter(new ItemStack(Items.DIAMOND), tx);
 			insertedAmountAfterAction = controller.getInsertedAmount();
 		}
@@ -169,20 +169,20 @@ class ControllerBlockEntityBaseTest {
 		}
 
 		@Override
-		protected int insertIntoStorage(BlockPos storagePos, ItemResource resource, int amount, TransactionContext tx) {
+		protected int insertIntoStorage(BlockPos storagePos, ItemVariant resource, int amount, TransactionContext tx) {
 			insertJournal.updateSnapshots(tx);
 			insertedAmount += amount;
 			return amount;
 		}
 
-		private class InsertJournal extends SnapshotJournal<Integer> {
+		private class InsertJournal extends SnapshotParticipant<Integer> {
 			@Override
 			protected Integer createSnapshot() {
 				return insertedAmount;
 			}
 
 			@Override
-			protected void revertToSnapshot(Integer snapshot) {
+			protected void readSnapshot(Integer snapshot) {
 				insertedAmount = snapshot;
 			}
 		}

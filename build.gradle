@@ -100,6 +100,18 @@ dependencies {
     // EMI Port Forward (community EMI fork for 26.x; keeps dev.emi.emi.api)
     compileOnly("maven.modrinth:pf-emi:rQST5TGI") { transitive = false }
     localRuntime "maven.modrinth:pf-emi:rQST5TGI"
+
+    testImplementation 'org.junit.jupiter:junit-jupiter-api:5.13.4'
+    testImplementation 'org.junit.jupiter:junit-jupiter-params:5.13.4'
+    testImplementation "org.mockito:mockito-core:5.20.+"
+    testImplementation 'com.electronwill.night-config:toml:3.8.4' // FCAP ModConfigSpec needs it (jar-in-jar at mod runtime)
+    testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.13.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
 }
 
 processResources {
@@ -116,6 +128,7 @@ processResources {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 25
+    options.compilerArgs << '-Xmaxerrs' << '1000'
 }
 
 publishing {

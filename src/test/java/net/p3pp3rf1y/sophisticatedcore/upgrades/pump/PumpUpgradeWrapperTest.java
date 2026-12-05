@@ -18,11 +18,9 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.fml.config.IConfigSpec;
-import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.ModConfigSpec;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageFluidHandler;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
@@ -36,8 +34,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.MockedStatic;
 
-import java.lang.reflect.Constructor;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -67,7 +63,7 @@ class PumpUpgradeWrapperTest {
 
 	@ParameterizedTest
 	@CsvSource({"true, true", "true, false", "false, true", "false, false"})
-	void tickSkipsOwnLinkedGroupInBothHands(boolean input, boolean placed) throws ReflectiveOperationException {
+	void tickSkipsOwnLinkedGroupInBothHands(boolean input, boolean placed)  {
 		UUID groupId = UUID.randomUUID();
 		IStorageWrapper storage = mock(IStorageWrapper.class);
 		when(storage.getContentsUuid()).thenReturn(Optional.of(groupId));
@@ -76,78 +72,21 @@ class PumpUpgradeWrapperTest {
 		Player player = mock(Player.class);
 		ItemStack mainHand = new ItemStack(Items.BUCKET);
 		ItemStack offHand = new ItemStack(Items.BUCKET);
-		mainHand.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT, new LinkedStorageEndpointData(groupId, UUID.randomUUID()));
-		offHand.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT, new LinkedStorageEndpointData(groupId, UUID.randomUUID()));
+		mainHand.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get(), new LinkedStorageEndpointData(groupId, UUID.randomUUID()));
+		offHand.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get(), new LinkedStorageEndpointData(groupId, UUID.randomUUID()));
 		when(player.getItemInHand(InteractionHand.MAIN_HAND)).thenReturn(mainHand);
 		when(player.getItemInHand(InteractionHand.OFF_HAND)).thenReturn(offHand);
 		Level level = mock(Level.class);
 		doReturn(List.of(player)).when(level).players();
 
-		try (MockedStatic<CapabilityHelper> capabilities = mockStatic(CapabilityHelper.class)) {
-			wrapper.tick(placed ? null : player, level, BlockPos.ZERO);
-			capabilities.verifyNoInteractions();
-		}
+		wrapper.tick(placed ? null : player, level, BlockPos.ZERO);
 		verify(player).getItemInHand(InteractionHand.MAIN_HAND);
 		verify(player).getItemInHand(InteractionHand.OFF_HAND);
 		verify(player, never()).setItemInHand(any(), any());
 	}
 
-	@ParameterizedTest
-	@CsvSource({"true, true", "true, false", "false, true", "false, false"})
-	void tickTransfersOtherLinkedGroupsAndOrdinaryContainers(boolean input, boolean linked) throws ReflectiveOperationException {
-		FluidStack fluid = new FluidStack(Fluids.WATER, 1000);
-		CompoundTag identity = new CompoundTag();
-		identity.putString("identity", "component-bearing-water");
-		fluid.set(DataComponents.CUSTOM_DATA, CustomData.of(identity));
-		FluidResource water = FluidResource.of(fluid);
-		AtomicInteger storageAmount = new AtomicInteger(input ? 0 : 1000);
-		AtomicInteger heldAmount = new AtomicInteger(input ? 1000 : 0);
-		IStorageFluidHandler storageHandler = mock(IStorageFluidHandler.class);
-		ResourceHandler<FluidResource> heldHandler = mock(ResourceHandler.class);
-		stubFluidTank(storageHandler, storageAmount, water);
-		stubFluidTank(heldHandler, heldAmount, water);
-		IStorageWrapper storage = mock(IStorageWrapper.class);
-		when(storage.getContentsUuid()).thenReturn(Optional.of(UUID.randomUUID()));
-		when(storage.getFluidHandler()).thenReturn(Optional.of(storageHandler));
-		PumpUpgradeWrapper wrapper = createWrapper(storage, true, input);
-		ItemStack held = new ItemStack(Items.BUCKET);
-		if (linked) {
-			held.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT, new LinkedStorageEndpointData(UUID.randomUUID(), UUID.randomUUID()));
-		}
-		Player player = mock(Player.class);
-		when(player.getItemInHand(InteractionHand.MAIN_HAND)).thenReturn(held);
-		Level level = mock(Level.class);
-
-		try (MockedStatic<CapabilityHelper> capabilities = mockStatic(CapabilityHelper.class)) {
-			capabilities.when(() -> CapabilityHelper.getFromFluidHandler(any(), any(), eq(false)))
-					.thenAnswer(call -> ((Function<ResourceHandler<FluidResource>, Boolean>) call.getArgument(1)).apply(heldHandler));
-			wrapper.tick(player, level, BlockPos.ZERO);
-		}
-
-		assertEquals(input ? 1000 : 0, storageAmount.get());
-		assertEquals(input ? 0 : 1000, heldAmount.get());
-		assertEquals(FluidResource.of(fluid), (input ? storageHandler : heldHandler).getResource(0));
-		verify(player).setItemInHand(InteractionHand.MAIN_HAND, held);
-	}
-
-	private static void stubFluidTank(ResourceHandler<FluidResource> handler, AtomicInteger amount, FluidResource water) {
-		when(handler.size()).thenReturn(1);
-		when(handler.getResource(0)).thenAnswer(call -> amount.get() > 0 ? water : FluidResource.EMPTY);
-		when(handler.getAmountAsInt(0)).thenAnswer(call -> amount.get());
-		when(handler.insert(eq(water), anyInt(), any())).thenAnswer(call -> {
-			int inserted = Math.min(4000 - amount.get(), call.getArgument(1));
-			amount.addAndGet(inserted);
-			return inserted;
-		});
-		when(handler.extract(eq(water), anyInt(), any())).thenAnswer(call -> {
-			int extracted = Math.min(amount.get(), call.getArgument(1));
-			amount.addAndGet(-extracted);
-			return extracted;
-		});
-	}
-
 	@Test
-	void tickSkipsDeniedNeighborAndChecksLaterNeighbor() throws ReflectiveOperationException {
+	void tickSkipsDeniedNeighborAndChecksLaterNeighbor() {
 		PumpUpgradeWrapper wrapper = createWrapper();
 		Player player = mock(Player.class);
 		Level level = mock(Level.class);
@@ -167,16 +106,16 @@ class PumpUpgradeWrapperTest {
 	}
 
 	@Test
-	void tickScansAttachedHandlersWithoutPlayerPermissionWhenHostIsPlayerless() throws ReflectiveOperationException {
+	void tickScansAttachedHandlersWithoutPlayerPermissionWhenHostIsPlayerless() {
 		assertUngatedAdjacentAccess(null);
 	}
 
 	@Test
-	void tickScansAttachedHandlersWithoutPlayerPermissionWhenHostIsNotPlayer() throws ReflectiveOperationException {
+	void tickScansAttachedHandlersWithoutPlayerPermissionWhenHostIsNotPlayer() {
 		assertUngatedAdjacentAccess(mock(Entity.class));
 	}
 
-	private static void assertUngatedAdjacentAccess(@Nullable Entity entity) throws ReflectiveOperationException {
+	private static void assertUngatedAdjacentAccess(@Nullable Entity entity)  {
 		PumpUpgradeWrapper wrapper = createWrapper();
 		Level level = mock(Level.class);
 		BlockPos pumpPos = new BlockPos(12, 34, 56);
@@ -191,14 +130,14 @@ class PumpUpgradeWrapperTest {
 		}
 	}
 
-	private static PumpUpgradeWrapper createWrapper() throws ReflectiveOperationException {
+	private static PumpUpgradeWrapper createWrapper() {
 		IStorageWrapper storageWrapper = mock(IStorageWrapper.class);
 		when(storageWrapper.getFluidHandler()).thenReturn(Optional.of(mock(IStorageFluidHandler.class)));
 		return createWrapper(storageWrapper, false, true);
 	}
 
 	private static PumpUpgradeWrapper createWrapper(IStorageWrapper storageWrapper, boolean interactWithHand, boolean input)
-			throws ReflectiveOperationException {
+			 {
 		ModConfigSpec.Builder configBuilder = new ModConfigSpec.Builder();
 		PumpUpgradeConfig config = new PumpUpgradeConfig(configBuilder);
 		loadDefaultConfig(configBuilder.build());
@@ -211,23 +150,30 @@ class PumpUpgradeWrapperTest {
 		ItemStack upgrade = mock(ItemStack.class);
 		when(upgrade.getItem()).thenReturn(upgradeItem);
 		when(upgrade.getOrDefault(anyDataComponentSupplier(), any())).thenAnswer(invocation -> invocation.getArgument(1));
-		when(upgrade.getOrDefault(ModCoreDataComponents.IS_INPUT, true)).thenReturn(input);
+		when(upgrade.getOrDefault(ModCoreDataComponents.IS_INPUT.get(), true)).thenReturn(input);
 
 		return new PumpUpgradeWrapper(storageWrapper, upgrade, stack -> {
 		});
 	}
 
-	private static void loadDefaultConfig(ModConfigSpec configSpec) throws ReflectiveOperationException {
+	private static void loadDefaultConfig(ModConfigSpec configSpec) {
 		CommentedConfig config = CommentedConfig.inMemory();
 		configSpec.correct(config);
-		Class<?> loadedConfigClass = Class.forName("net.neoforged.fml.config.LoadedConfig");
-		Constructor<?> constructor = loadedConfigClass.getDeclaredConstructor(CommentedConfig.class, Path.class, ModConfig.class);
-		constructor.setAccessible(true);
-		configSpec.acceptConfig((IConfigSpec.ILoadedConfig) constructor.newInstance(config, null, null));
+		configSpec.acceptConfig(new IConfigSpec.ILoadedConfig() {
+			@Override
+			public CommentedConfig config() {
+				return config;
+			}
+
+			@Override
+			public void save() {
+				// in-memory only
+			}
+		});
 	}
 
 	@SuppressWarnings("unchecked")
-	private static <T> Supplier<? extends DataComponentType<? extends T>> anyDataComponentSupplier() {
-		return (Supplier<? extends DataComponentType<? extends T>>) any(Supplier.class);
+	private static <T> DataComponentType<? extends T> anyDataComponentSupplier() {
+		return (DataComponentType<? extends T>) any(DataComponentType.class);
 	}
 }

@@ -44,14 +44,14 @@ class EnderLinkerClearRecipeTest {
 		EnderLinkerItem linkerItem = Mockito.mock(EnderLinkerItem.class, Mockito.CALLS_REAL_METHODS);
 		EnderLinkerClearRecipe recipe = new EnderLinkerClearRecipe(CraftingBookCategory.MISC);
 		ItemStack boundLinker = linkerStack(linkerItem, 2);
-		boundLinker.set(ModCoreDataComponents.ENDER_LINKER_TARGET, new EnderLinkerTargetData(UUID.randomUUID(), Component.empty()));
+		boundLinker.set(ModCoreDataComponents.ENDER_LINKER_TARGET.get(), new EnderLinkerTargetData(UUID.randomUUID(), Component.empty()));
 		CraftingInput boundInput = CraftingInput.of(2, 1, List.of(boundLinker, ItemStack.EMPTY));
 
 		assertTrue(recipe.matches(boundInput, null));
 		ItemStack result = recipe.assemble(boundInput);
 		assertTrue(result.is(linkerItem));
 		assertEquals(1, result.getCount());
-		assertFalse(result.has(ModCoreDataComponents.ENDER_LINKER_TARGET));
+		assertFalse(result.has(ModCoreDataComponents.ENDER_LINKER_TARGET.get()));
 	}
 
 	@Test
@@ -67,14 +67,14 @@ class EnderLinkerClearRecipeTest {
 		EnderLinkerItem linkerItem = Mockito.mock(EnderLinkerItem.class, Mockito.CALLS_REAL_METHODS);
 		EnderLinkerClearRecipe recipe = new EnderLinkerClearRecipe(CraftingBookCategory.MISC);
 		ItemStack pendingLinker = linkerStack(linkerItem);
-		pendingLinker.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT,
+		pendingLinker.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get(),
 				new EnderLinkPendingCraftData(EnderLinkPendingCraftPlan.CREATE_PRIMARY, UUID.randomUUID()));
 		CraftingInput pendingInput = CraftingInput.of(1, 1, List.of(pendingLinker));
 
 		assertTrue(recipe.matches(pendingInput, null));
 		ItemStack result = recipe.assemble(pendingInput);
 		assertTrue(result.is(linkerItem));
-		assertFalse(result.has(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT));
+		assertFalse(result.has(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get()));
 	}
 
 	@Test
@@ -82,7 +82,7 @@ class EnderLinkerClearRecipeTest {
 		UUID claimId = UUID.randomUUID();
 		EnderLinkerItem linkerItem = Mockito.mock(EnderLinkerItem.class, Mockito.CALLS_REAL_METHODS);
 		ItemStack pendingLinker = linkerStack(linkerItem);
-		pendingLinker.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT, new EnderLinkPendingCraftData(EnderLinkPendingCraftPlan.CREATE_PRIMARY, claimId));
+		pendingLinker.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get(), new EnderLinkPendingCraftData(EnderLinkPendingCraftPlan.CREATE_PRIMARY, claimId));
 		Container inventory = Mockito.mock(Container.class);
 		ServerLevel level = Mockito.mock(ServerLevel.class);
 		LinkedStorageGroupsSavedData savedData = Mockito.mock(LinkedStorageGroupsSavedData.class);
@@ -106,7 +106,7 @@ class EnderLinkerClearRecipeTest {
 		EnderLinkerItem linkerItem = Mockito.mock(EnderLinkerItem.class, Mockito.CALLS_REAL_METHODS);
 		EnderLinkerClearRecipe recipe = new EnderLinkerClearRecipe(CraftingBookCategory.MISC);
 		ItemStack boundLinker = linkerStack(linkerItem);
-		boundLinker.set(ModCoreDataComponents.ENDER_LINKER_TARGET, new EnderLinkerTargetData(UUID.randomUUID(), Component.empty()));
+		boundLinker.set(ModCoreDataComponents.ENDER_LINKER_TARGET.get(), new EnderLinkerTargetData(UUID.randomUUID(), Component.empty()));
 
 		assertFalse(recipe.matches(CraftingInput.of(2, 1, List.of(boundLinker, new ItemStack(Items.DIRT))), null));
 	}

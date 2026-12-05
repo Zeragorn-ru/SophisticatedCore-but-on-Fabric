@@ -72,7 +72,7 @@ class EnderLinkerEndpointRecipeTest {
 	@Test
 	void getCraftingDiagnosticDoesNotReportIncompatibleStorageAsError() {
 		ItemStack linker = linkerStack(linkerItem());
-		linker.set(ModCoreDataComponents.ENDER_LINKER_TARGET, new EnderLinkerTargetData(UUID.randomUUID(), Component.empty()));
+		linker.set(ModCoreDataComponents.ENDER_LINKER_TARGET.get(), new EnderLinkerTargetData(UUID.randomUUID(), Component.empty()));
 
 		assertTrue(EnderLinkerEndpointRecipe.getCraftingDiagnostic(Mockito.mock(ServerLevel.class), new SimpleContainer(linker, new ItemStack(Items.DIRT)))
 				.isEmpty());
@@ -81,7 +81,7 @@ class EnderLinkerEndpointRecipeTest {
 	@Test
 	void getCraftingDiagnosticDoesNotReportValidLinkerClearRecipeAsError() {
 		ItemStack linker = linkerStack(linkerItem());
-		linker.set(ModCoreDataComponents.ENDER_LINKER_TARGET, new EnderLinkerTargetData(UUID.randomUUID(), Component.empty()));
+		linker.set(ModCoreDataComponents.ENDER_LINKER_TARGET.get(), new EnderLinkerTargetData(UUID.randomUUID(), Component.empty()));
 
 		assertTrue(EnderLinkerEndpointRecipe.getCraftingDiagnostic(Mockito.mock(ServerLevel.class), new SimpleContainer(linker)).isEmpty());
 	}
@@ -89,9 +89,9 @@ class EnderLinkerEndpointRecipeTest {
 	@Test
 	void getCraftingDiagnosticReportsAlreadyLinkedEndpointInsteadOfGenericCraftingInputs() {
 		ItemStack linker = linkerStack(linkerItem());
-		linker.set(ModCoreDataComponents.ENDER_LINKER_TARGET, new EnderLinkerTargetData(UUID.randomUUID(), Component.empty()));
+		linker.set(ModCoreDataComponents.ENDER_LINKER_TARGET.get(), new EnderLinkerTargetData(UUID.randomUUID(), Component.empty()));
 		ItemStack endpoint = new ItemStack(Items.STICK);
-		endpoint.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT, new LinkedStorageEndpointData(UUID.randomUUID(), UUID.randomUUID()));
+		endpoint.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get(), new LinkedStorageEndpointData(UUID.randomUUID(), UUID.randomUUID()));
 
 		EnderLinkerEndpointRecipe.CraftingDiagnostic diagnostic = EnderLinkerEndpointRecipe
 				.getCraftingDiagnostic(Mockito.mock(ServerLevel.class), new SimpleContainer(linker, endpoint)).orElseThrow();
@@ -104,20 +104,20 @@ class EnderLinkerEndpointRecipeTest {
 	void issueCraftClaimReissuesExpiredInFlightClaim() {
 		UUID expiredClaimId = UUID.randomUUID();
 		ItemStack result = new ItemStack(Items.BLAZE_ROD);
-		result.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT, new EnderLinkPendingCraftData(EnderLinkPendingCraftPlan.CREATE_PRIMARY, expiredClaimId));
+		result.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get(), new EnderLinkPendingCraftData(EnderLinkPendingCraftPlan.CREATE_PRIMARY, expiredClaimId));
 		Player player = Mockito.mock(Player.class);
 		Mockito.when(player.getUUID()).thenReturn(UUID.randomUUID());
 
 		EnderLinkerEndpointRecipe.issueCraftClaim(player, result);
 
-		assertNotNull(result.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT).claimId());
-		assertNotEquals(expiredClaimId, result.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT).claimId());
+		assertNotNull(result.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get()).claimId());
+		assertNotEquals(expiredClaimId, result.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get()).claimId());
 	}
 
 	@Test
 	void issueCraftClaimSharesInFlightClaimAcrossDuplicateCallbacks() {
 		ItemStack result = new ItemStack(Items.BLAZE_ROD);
-		result.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT, new EnderLinkPendingCraftData(EnderLinkPendingCraftPlan.CREATE_PRIMARY, null));
+		result.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get(), new EnderLinkPendingCraftData(EnderLinkPendingCraftPlan.CREATE_PRIMARY, null));
 		ItemStack callbackCopy = result.copy();
 		Player player = Mockito.mock(Player.class);
 		Mockito.when(player.getUUID()).thenReturn(UUID.randomUUID());
@@ -125,8 +125,8 @@ class EnderLinkerEndpointRecipeTest {
 		EnderLinkerEndpointRecipe.issueCraftClaim(player, result);
 		EnderLinkerEndpointRecipe.issueCraftClaim(player, callbackCopy);
 
-		assertEquals(result.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT).claimId(),
-				callbackCopy.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT).claimId());
+		assertEquals(result.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get()).claimId(),
+				callbackCopy.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get()).claimId());
 	}
 
 	@Test
@@ -162,18 +162,18 @@ class EnderLinkerEndpointRecipeTest {
 			assertTrue(recipe.matches(firstInput, null));
 			ItemStack firstResult = recipe.assemble(firstInput);
 			assertTrue(firstResult.is(linkerItem));
-			assertNotNull(firstResult.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT));
+			assertNotNull(firstResult.get(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get()));
 			assertTrue(EnderLinkerItem.hasBoundPresentation(firstResult));
-			assertFalse(firstResult.has(ModCoreDataComponents.ENDER_LINKER_TARGET));
+			assertFalse(firstResult.has(ModCoreDataComponents.ENDER_LINKER_TARGET.get()));
 			EnderLinkerEndpointRecipe.issueCraftClaim(player, firstResult);
 			ItemStack unclaimedEventResult = firstResult.copy();
-			unclaimedEventResult.remove(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT);
+			unclaimedEventResult.remove(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
 			assertTrue(EnderLinkerEndpointRecipe.completeCraft(level, player, new SimpleContainer(linker, firstEndpoint), unclaimedEventResult));
 			Mockito.verify(manager).createGroup(Mockito.eq(player.getUUID()), Mockito.any(), Mockito.any(), Mockito.any());
-			assertEquals(groupId, firstEndpoint.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT).groupId());
+			assertEquals(groupId, firstEndpoint.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get()).groupId());
 			assertEquals(3, linker.getCount());
 			assertTrue(recipe.getRemainingItems(firstInput).get(0).isEmpty());
-			assertEquals(groupId, recipe.getRemainingItems(firstInput).get(1).get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT).groupId());
+			assertEquals(groupId, recipe.getRemainingItems(firstInput).get(1).get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get()).groupId());
 
 			ItemStack secondEndpoint = new ItemStack(Items.STICK);
 			CraftingInput secondInput = CraftingInput.of(2, 1, List.of(firstResult, secondEndpoint));
@@ -181,8 +181,8 @@ class EnderLinkerEndpointRecipeTest {
 			EnderLinkerEndpointRecipe.issueCraftClaim(player, secondResult);
 			assertTrue(EnderLinkerEndpointRecipe.completeCraft(level, player, new SimpleContainer(firstResult, secondEndpoint), secondResult));
 			assertTrue(EnderLinkerEndpointRecipe.finalizePendingCraftResult(level, secondResult));
-			assertEquals(groupId, firstResult.get(ModCoreDataComponents.ENDER_LINKER_TARGET).groupId());
-			assertEquals(groupId, secondResult.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT).groupId());
+			assertEquals(groupId, firstResult.get(ModCoreDataComponents.ENDER_LINKER_TARGET.get()).groupId());
+			assertEquals(groupId, secondResult.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get()).groupId());
 			assertEquals(1, firstResult.getCount());
 		}
 	}
@@ -200,8 +200,8 @@ class EnderLinkerEndpointRecipeTest {
 		ItemStack transferredStack = linkerStack(linkerItem());
 		ItemStack storedStack = transferredStack.copy();
 		EnderLinkPendingCraftData pendingCraft = new EnderLinkPendingCraftData(EnderLinkPendingCraftPlan.CREATE_PRIMARY, claimId);
-		transferredStack.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT, pendingCraft);
-		storedStack.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT, pendingCraft);
+		transferredStack.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get(), pendingCraft);
+		storedStack.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get(), pendingCraft);
 		Mockito.when(manager.getActivePendingCraftClaim(claimId))
 				.thenReturn(Optional.of(new ActivePendingCraftClaim(claimId, groupId, endpointId, EnderLinkPendingCraftPlan.CREATE_PRIMARY)));
 		Mockito.when(manager.isEndpointMember(groupId, endpointId)).thenReturn(true);
@@ -217,8 +217,8 @@ class EnderLinkerEndpointRecipeTest {
 			EnderLinkerEndpointRecipe.finalizeTransferredCraftResult(level, transferredStack, storage, playerInventory);
 		}
 
-		assertEquals(groupId, storedStack.get(ModCoreDataComponents.ENDER_LINKER_TARGET).groupId());
-		assertFalse(storedStack.has(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT));
+		assertEquals(groupId, storedStack.get(ModCoreDataComponents.ENDER_LINKER_TARGET.get()).groupId());
+		assertFalse(storedStack.has(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get()));
 		Mockito.verify(manager).consumeActivePendingCraftClaim(claimId);
 	}
 
@@ -234,8 +234,8 @@ class EnderLinkerEndpointRecipeTest {
 		ItemStack craftedStack = new ItemStack(Items.STICK);
 		ItemStack inventoryStack = craftedStack.copy();
 		EnderLinkPendingCraftData pendingCraft = new EnderLinkPendingCraftData(EnderLinkPendingCraftPlan.ADD_SECONDARY, claimId);
-		craftedStack.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT, pendingCraft);
-		inventoryStack.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT, new EnderLinkPendingCraftData(EnderLinkPendingCraftPlan.ADD_SECONDARY, null));
+		craftedStack.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get(), pendingCraft);
+		inventoryStack.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get(), new EnderLinkPendingCraftData(EnderLinkPendingCraftPlan.ADD_SECONDARY, null));
 		Mockito.when(manager.getActivePendingCraftClaim(claimId))
 				.thenReturn(Optional.of(new ActivePendingCraftClaim(claimId, groupId, endpointId, EnderLinkPendingCraftPlan.ADD_SECONDARY)));
 		Mockito.when(manager.isEndpointMember(groupId, endpointId)).thenReturn(true);
@@ -254,8 +254,8 @@ class EnderLinkerEndpointRecipeTest {
 			EnderLinkerEndpointRecipe.finalizeDeliveredCraftResult(level, craftedStack, playerInventory, ItemStack.EMPTY);
 		}
 
-		assertEquals(groupId, inventoryStack.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT).groupId());
-		assertFalse(inventoryStack.has(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT));
+		assertEquals(groupId, inventoryStack.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get()).groupId());
+		assertFalse(inventoryStack.has(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get()));
 		Mockito.verify(manager).consumeActivePendingCraftClaim(claimId);
 	}
 
@@ -268,9 +268,9 @@ class EnderLinkerEndpointRecipeTest {
 		assertFalse(recipe.matches(CraftingInput.of(3, 1, List.of(linkerStack(linkerItem), new ItemStack(Items.STICK), new ItemStack(Items.DIRT))), null));
 
 		ItemStack linkedEndpoint = new ItemStack(Items.STICK);
-		linkedEndpoint.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT, new LinkedStorageEndpointData(UUID.randomUUID(), UUID.randomUUID()));
+		linkedEndpoint.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get(), new LinkedStorageEndpointData(UUID.randomUUID(), UUID.randomUUID()));
 		ItemStack boundLinker = linkerStack(linkerItem);
-		boundLinker.set(ModCoreDataComponents.ENDER_LINKER_TARGET, new EnderLinkerTargetData(UUID.randomUUID(), Component.empty()));
+		boundLinker.set(ModCoreDataComponents.ENDER_LINKER_TARGET.get(), new EnderLinkerTargetData(UUID.randomUUID(), Component.empty()));
 		assertFalse(recipe.matches(CraftingInput.of(2, 1, List.of(boundLinker, linkedEndpoint)), null));
 	}
 
@@ -296,7 +296,7 @@ class EnderLinkerEndpointRecipeTest {
 		Mockito.when(manager.usesHostFactory(groupId, adapter.factoryId())).thenReturn(true);
 		Mockito.when(savedData.manager()).thenReturn(manager);
 		ItemStack linker = linkerStack(linkerItem());
-		linker.set(ModCoreDataComponents.ENDER_LINKER_TARGET, new EnderLinkerTargetData(groupId, Component.empty()));
+		linker.set(ModCoreDataComponents.ENDER_LINKER_TARGET.get(), new EnderLinkerTargetData(groupId, Component.empty()));
 		CraftingInput input = CraftingInput.of(2, 1, List.of(linker, new ItemStack(Items.DIAMOND)));
 
 		try (MockedStatic<LinkedStorageGroupsSavedData> groups = Mockito.mockStatic(LinkedStorageGroupsSavedData.class)) {
@@ -315,13 +315,13 @@ class EnderLinkerEndpointRecipeTest {
 		EnderLinkerItem linkerItem = linkerItem();
 		ItemStack linker = linkerStack(linkerItem);
 		ItemStack endpoint = new ItemStack(Items.STICK);
-		endpoint.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT, new LinkedStorageEndpointData(groupId, UUID.randomUUID()));
+		endpoint.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get(), new LinkedStorageEndpointData(groupId, UUID.randomUUID()));
 		EnderLinkerEndpointRecipe recipe = new EnderLinkerEndpointRecipe(CraftingBookCategory.MISC);
 		CraftingInput input = CraftingInput.of(2, 1, List.of(linker, endpoint));
 		Mockito.when(savedData.manager()).thenReturn(manager);
 		Mockito.when(manager.getActivePendingCraftClaim(Mockito.any()))
 				.thenAnswer(invocation -> Optional.of(new ActivePendingCraftClaim(invocation.getArgument(0), groupId,
-						endpoint.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT).endpointId(), EnderLinkPendingCraftPlan.BIND_EXISTING_ENDPOINT)));
+						endpoint.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get()).endpointId(), EnderLinkPendingCraftPlan.BIND_EXISTING_ENDPOINT)));
 		Mockito.when(manager.consumeActivePendingCraftClaim(Mockito.any())).thenReturn(true);
 		Player player = player();
 		Mockito.when(manager.getHostDescriptor(groupId))
@@ -336,8 +336,8 @@ class EnderLinkerEndpointRecipeTest {
 			EnderLinkerEndpointRecipe.issueCraftClaim(player, result);
 			assertTrue(EnderLinkerEndpointRecipe.completeCraft(level, player, new SimpleContainer(linker, endpoint), result));
 			assertTrue(EnderLinkerEndpointRecipe.finalizePendingCraftLinker(level, result));
-			assertEquals(groupId, result.get(ModCoreDataComponents.ENDER_LINKER_TARGET).groupId());
-			assertEquals(groupId, recipe.getRemainingItems(input).get(1).get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT).groupId());
+			assertEquals(groupId, result.get(ModCoreDataComponents.ENDER_LINKER_TARGET.get()).groupId());
+			assertEquals(groupId, recipe.getRemainingItems(input).get(1).get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get()).groupId());
 		}
 	}
 
@@ -372,7 +372,7 @@ class EnderLinkerEndpointRecipeTest {
 
 		@Override
 		public void bindEndpoint(ServerLevel level, ItemStack stack, LinkedStorageEndpointData endpoint) {
-			stack.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT, endpoint);
+			stack.set(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT.get(), endpoint);
 		}
 	}
 

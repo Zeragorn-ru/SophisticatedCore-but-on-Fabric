@@ -8,9 +8,9 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
@@ -114,7 +114,7 @@ class CompactingUpgradeWrapperTest {
 		CompactingUpgradeWrapper wrapper = getCompactingWrapperWithConfiguredCompacting(compactingDefinitions);
 		ReentrantCompactingInventory inventory = getReentrantCompactingInventory(wrapper, initialSlotStacks, insertSlots);
 
-		try (Transaction tx = Transaction.openRoot()) {
+		try (Transaction tx = Transaction.openOuter()) {
 			wrapper.onAfterInsert(inventory.handler(), 0, tx);
 			tx.commit();
 		}
@@ -145,7 +145,7 @@ class CompactingUpgradeWrapperTest {
 		InventoryHandler inventory = new InventoryHandler(3, storageWrapper, new ContainerContents(), () -> {
 		}, 64, stackUpgradeConfig) {
 			@Override
-			protected boolean isAllowed(ItemResource resource) {
+			protected boolean isAllowed(ItemVariant resource) {
 				return true;
 			}
 		};
@@ -207,12 +207,12 @@ class CompactingUpgradeWrapperTest {
 
 		when(inventoryHandler.size()).thenReturn(slotStacks.size());
 		when(inventoryHandler.getStackInSlot(anyInt())).thenAnswer(invocation -> slotStacks.getOrDefault(invocation.getArgument(0), ItemStack.EMPTY));
-		when(inventoryHandler.extract(any(ItemResource.class), anyInt(), any(TransactionContext.class)))
+		when(inventoryHandler.extract(any(ItemVariant.class), anyInt(), any(TransactionContext.class)))
 				.thenAnswer(invocation -> extractFromFirstMatchingSlot(slotStacks, invocation.getArgument(0), invocation.getArgument(1)));
-		when(inventoryHandler.extract(anyInt(), any(ItemResource.class), anyInt(), any(TransactionContext.class)))
+		when(inventoryHandler.extract(anyInt(), any(ItemVariant.class), anyInt(), any(TransactionContext.class)))
 				.thenAnswer(invocation -> extractFromSlot(slotStacks, invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2)));
-		when(inventoryHandler.insert(any(ItemResource.class), anyInt(), any(TransactionContext.class))).thenAnswer(invocation -> {
-			ItemResource resource = invocation.getArgument(0);
+		when(inventoryHandler.insert(any(ItemVariant.class), anyInt(), any(TransactionContext.class))).thenAnswer(invocation -> {
+			ItemVariant resource = invocation.getArgument(0);
 			int amount = invocation.getArgument(1);
 			Integer slot = insertSlots.get(resource.getItem());
 			if (slot == null) {
@@ -228,9 +228,9 @@ class CompactingUpgradeWrapperTest {
 			insertDepth.decrementAndGet();
 			return amount;
 		});
-		when(inventoryHandler.insert(anyInt(), any(ItemResource.class), anyInt(), any(TransactionContext.class))).thenAnswer(invocation -> {
+		when(inventoryHandler.insert(anyInt(), any(ItemVariant.class), anyInt(), any(TransactionContext.class))).thenAnswer(invocation -> {
 			int slot = invocation.getArgument(0);
-			ItemResource resource = invocation.getArgument(1);
+			ItemVariant resource = invocation.getArgument(1);
 			int amount = invocation.getArgument(2);
 			ItemStack slotStack = slotStacks.getOrDefault(slot, ItemStack.EMPTY);
 			slotStacks.put(slot, slotStack.isEmpty() ? resource.toStack(amount) : slotStack.copyWithCount(slotStack.getCount() + amount));
@@ -240,7 +240,7 @@ class CompactingUpgradeWrapperTest {
 		return new ReentrantCompactingInventory(inventoryHandler, slotStacks, insertions, maxInsertDepth);
 	}
 
-	private static int extractFromFirstMatchingSlot(Map<Integer, ItemStack> slotStacks, ItemResource resource, int amount) {
+	private static int extractFromFirstMatchingSlot(Map<Integer, ItemStack> slotStacks, ItemVariant resource, int amount) {
 		for (Integer slot : slotStacks.keySet()) {
 			int extracted = extractFromSlot(slotStacks, slot, resource, amount);
 			if (extracted > 0) {
@@ -250,7 +250,7 @@ class CompactingUpgradeWrapperTest {
 		return 0;
 	}
 
-	private static int extractFromSlot(Map<Integer, ItemStack> slotStacks, int slot, ItemResource resource, int amount) {
+	private static int extractFromSlot(Map<Integer, ItemStack> slotStacks, int slot, ItemVariant resource, int amount) {
 		ItemStack slotStack = slotStacks.getOrDefault(slot, ItemStack.EMPTY);
 		if (slotStack.isEmpty() || slotStack.getItem() != resource.getItem()) {
 			return 0;
@@ -292,12 +292,12 @@ class CompactingUpgradeWrapperTest {
 	}
 
 	@SuppressWarnings("unchecked")
-	private static <T> Supplier<? extends DataComponentType<? extends T>> anyDataComponentSupplier() {
-		return (Supplier<? extends DataComponentType<? extends T>>) any(Supplier.class);
+	private static <T> DataComponentType<? extends T> anyDataComponentSupplier() {
+		return (DataComponentType<? extends T>) any(DataComponentType.class);
 	}
 
 	@SuppressWarnings("unchecked")
-	private static <T> Supplier<? extends DataComponentType<T>> anySetDataComponentSupplier() {
-		return (Supplier<? extends DataComponentType<T>>) any(Supplier.class);
+	private static <T> DataComponentType<T> anySetDataComponentSupplier() {
+		return (DataComponentType<T>) any(DataComponentType.class);
 	}
 }

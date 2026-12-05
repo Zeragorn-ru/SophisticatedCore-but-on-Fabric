@@ -9,8 +9,8 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.settings.SettingsHandler;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
@@ -65,8 +65,8 @@ class InventoryHandlerSlotOverflowTest {
 	void insertItemSimulationVoidsSlotOverflowWithoutChangingContents() {
 		Fixture fixture = new Fixture(VoidType.SLOT_OVERFLOW);
 
-		try (Transaction tx = Transaction.openRoot()) {
-			int inserted = fixture.inventory.insert(ItemResource.of(new ItemStack(Items.DIAMOND)), 2, tx);
+		try (Transaction tx = Transaction.openOuter()) {
+			int inserted = (int) fixture.inventory.insert(ItemVariant.of(new ItemStack(Items.DIAMOND)), 2, tx);
 			assertEquals(2, inserted);
 			assertEquals(64, fixture.inventory.getStackInSlot(0).getCount());
 			assertTrue(fixture.inventory.getSlotTracker().getFullSlots(ItemStackKey.of(new ItemStack(Items.DIAMOND))).contains(0));
@@ -98,8 +98,8 @@ class InventoryHandlerSlotOverflowTest {
 	void insertItemSimulationUsesEmptySlotWithStorageOverflowModeWithoutChangingContents() {
 		Fixture fixture = new Fixture(VoidType.STORAGE_OVERFLOW);
 
-		try (Transaction tx = Transaction.openRoot()) {
-			int inserted = fixture.inventory.insert(ItemResource.of(new ItemStack(Items.DIAMOND)), 2, tx);
+		try (Transaction tx = Transaction.openOuter()) {
+			int inserted = (int) fixture.inventory.insert(ItemVariant.of(new ItemStack(Items.DIAMOND)), 2, tx);
 			assertEquals(2, inserted);
 			assertEquals(64, fixture.inventory.getStackInSlot(0).getCount());
 			assertTrue(fixture.inventory.getSlotTracker().getFullSlots(ItemStackKey.of(new ItemStack(Items.DIAMOND))).contains(0));
@@ -138,7 +138,7 @@ class InventoryHandlerSlotOverflowTest {
 			inventory = new InventoryHandler(2, wrapper, contents, () -> {
 			}, 64, config) {
 				@Override
-				protected boolean isAllowed(ItemResource resource) {
+				protected boolean isAllowed(ItemVariant resource) {
 					return true;
 				}
 			};
@@ -164,8 +164,8 @@ class InventoryHandlerSlotOverflowTest {
 		}
 
 		private int insertCommitted(int amount) {
-			try (Transaction tx = Transaction.openRoot()) {
-				int inserted = inventory.insert(ItemResource.of(new ItemStack(Items.DIAMOND)), amount, tx);
+			try (Transaction tx = Transaction.openOuter()) {
+				int inserted = (int) inventory.insert(ItemVariant.of(new ItemStack(Items.DIAMOND)), amount, tx);
 				tx.commit();
 				return inserted;
 			}
@@ -173,12 +173,12 @@ class InventoryHandlerSlotOverflowTest {
 	}
 
 	@SuppressWarnings("unchecked")
-	private static <T> Supplier<? extends DataComponentType<? extends T>> anyDataComponentSupplier() {
-		return (Supplier<? extends DataComponentType<? extends T>>) any(Supplier.class);
+	private static <T> DataComponentType<? extends T> anyDataComponentSupplier() {
+		return (DataComponentType<? extends T>) any(DataComponentType.class);
 	}
 
 	@SuppressWarnings("unchecked")
-	private static Supplier<? extends DataComponentType<Object>> anySetDataComponentSupplier() {
-		return (Supplier<? extends DataComponentType<Object>>) any(Supplier.class);
+	private static DataComponentType<Object> anySetDataComponentSupplier() {
+		return (DataComponentType<Object>) any(DataComponentType.class);
 	}
 }

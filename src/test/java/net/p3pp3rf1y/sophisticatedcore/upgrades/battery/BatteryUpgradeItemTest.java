@@ -22,7 +22,7 @@ class BatteryUpgradeItemTest {
 		BatteryUpgradeItem batteryUpgrade = mock(BatteryUpgradeItem.class, CALLS_REAL_METHODS);
 		ItemStack upgradeStack = mock(ItemStack.class);
 		when(upgradeStack.getItem()).thenReturn(batteryUpgrade);
-		when(upgradeStack.getOrDefault(ModCoreDataComponents.ENERGY_STORED, 0)).thenReturn(40_001);
+		when(upgradeStack.getOrDefault(ModCoreDataComponents.ENERGY_STORED.get(), 0)).thenReturn(40_001);
 		doReturn(40_000).when(batteryUpgrade).getMaxEnergyStored(any());
 
 		UpgradeSlotChangeResult result = batteryUpgrade.canSwapUpgradeFor(upgradeStack, 0, mock(IStorageWrapper.class), false);

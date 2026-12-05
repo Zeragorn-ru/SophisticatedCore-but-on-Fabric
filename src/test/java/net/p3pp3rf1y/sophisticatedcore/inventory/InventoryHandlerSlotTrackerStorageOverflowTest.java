@@ -9,8 +9,8 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.settings.SettingsHandler;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
@@ -1209,12 +1209,12 @@ class InventoryHandlerSlotTrackerStorageOverflowTest {
 			Transaction previousTx = fixture.activeTx;
 			fixture.simulateCall = simulate;
 			int inserted;
-			try (Transaction tx = Transaction.open(previousTx)) {
+			try (Transaction tx = Transaction.openNested(previousTx)) {
 				fixture.activeTx = tx;
-				ItemResource resource = ItemResource.of(stack);
-				inserted = this == SLOT_SIMULATE
+				ItemVariant resource = ItemVariant.of(stack);
+				inserted = (int) (this == SLOT_SIMULATE
 						? fixture.inventory.insert(slot, resource, stack.getCount(), tx)
-						: fixture.inventory.insert(resource, stack.getCount(), tx);
+						: fixture.inventory.insert(resource, stack.getCount(), tx));
 				if (!simulate) {
 					tx.commit();
 				}
@@ -1237,9 +1237,9 @@ class InventoryHandlerSlotTrackerStorageOverflowTest {
 		private final List<Integer> insertionAttempts = new ArrayList<>();
 		private final SlotValueMap<Item> filters = new SlotValueMap<>();
 		private final List<String> overflowCalls = new ArrayList<>();
-		private BiPredicate<Integer, ItemResource> partitionValidity = (slot, resource) -> true;
-		private BiFunction<ItemResource, Integer, Integer> beforeInsert = (resource, amount) -> 0;
-		private ToIntBiFunction<Integer, ItemResource> stackLimit = (slot, resource) -> resource.getMaxStackSize();
+		private BiPredicate<Integer, ItemVariant> partitionValidity = (slot, resource) -> true;
+		private BiFunction<ItemVariant, Integer, Integer> beforeInsert = (resource, amount) -> 0;
+		private ToIntBiFunction<Integer, ItemVariant> stackLimit = (slot, resource) -> resource.getItem().getDefaultMaxStackSize();
 		private IntPredicate accessible = slot -> true;
 		private boolean simulateCall;
 		private Transaction activeTx;
@@ -1271,10 +1271,10 @@ class InventoryHandlerSlotTrackerStorageOverflowTest {
 		}
 
 		private ItemStack extract(int slot, int count) {
-			ItemResource resource = inventory.getResource(slot);
+			ItemVariant resource = inventory.getResource(slot);
 			int extracted;
-			try (Transaction tx = Transaction.open(activeTx)) {
-				extracted = inventory.extract(slot, resource, count, tx);
+			try (Transaction tx = Transaction.openNested(activeTx)) {
+				extracted = (int) inventory.extract(slot, resource, count, tx);
 				tx.commit();
 			}
 			return resource.toStack(extracted);
@@ -1287,7 +1287,7 @@ class InventoryHandlerSlotTrackerStorageOverflowTest {
 			when(upgrades.getTypeWrappers(VoidUpgradeItem.TYPE)).thenReturn(List.of(Mockito.mock(VoidUpgradeWrapper.class)));
 			IOverflowResponseUpgrade overflow = Mockito.mock(IOverflowResponseUpgrade.class);
 			when(upgrades.getWrappersThatImplementFromMainStorage(IOverflowResponseUpgrade.class)).thenReturn(List.of(overflow));
-			when(overflow.onStorageOverflow(any(ItemResource.class), anyInt())).thenAnswer(invocation -> {
+			when(overflow.onStorageOverflow(any(ItemVariant.class), anyInt())).thenAnswer(invocation -> {
 				overflowCalls.add("storage");
 				int amount = invocation.getArgument(1);
 				if (voidMatches) {
@@ -1296,7 +1296,7 @@ class InventoryHandlerSlotTrackerStorageOverflowTest {
 				}
 				return 0;
 			});
-			when(overflow.onSlotOverflow(any(ItemResource.class), anyInt())).thenAnswer(invocation -> {
+			when(overflow.onSlotOverflow(any(ItemVariant.class), anyInt())).thenAnswer(invocation -> {
 				overflowCalls.add("slot");
 				int amount = invocation.getArgument(1);
 				if (slotVoidMatches) {
@@ -1307,7 +1307,7 @@ class InventoryHandlerSlotTrackerStorageOverflowTest {
 			});
 			IInsertResponseUpgrade insertUpgrade = Mockito.mock(IInsertResponseUpgrade.class);
 			when(upgrades.getWrappersThatImplementFromMainStorage(IInsertResponseUpgrade.class)).thenReturn(List.of(insertUpgrade));
-			when(insertUpgrade.onBeforeInsert(any(InventoryHandler.class), any(ItemResource.class), anyInt()))
+			when(insertUpgrade.onBeforeInsert(any(InventoryHandler.class), any(ItemVariant.class), anyInt()))
 					.thenAnswer(invocation -> beforeInsert.apply(invocation.getArgument(1), invocation.getArgument(2)));
 			Mockito.doAnswer(invocation -> {
 				int slot = invocation.getArgument(1);
@@ -1326,28 +1326,28 @@ class InventoryHandlerSlotTrackerStorageOverflowTest {
 			inventory = new InventoryHandler(initialStacks.length, wrapper, contents, () -> {
 			}, 64, config) {
 				@Override
-				protected boolean isAllowed(ItemResource resource) {
+				protected boolean isAllowed(ItemVariant resource) {
 					return true;
 				}
 
 				@Override
-				public boolean isValid(int slot, ItemResource resource) {
+				public boolean isValid(int slot, ItemVariant resource) {
 					return accessible.test(slot) && super.isValid(slot, resource) && !filters.containsSlotAndDoesNotMatch(slot, resource.getItem())
 							&& partitionValidity.test(slot, resource);
 				}
 
 				@Override
-				public long getCapacityAsLong(int slot, ItemResource resource) {
+				public long getCapacityAsLong(int slot, ItemVariant resource) {
 					return stackLimit.applyAsInt(slot, resource);
 				}
 
 				@Override
-				protected int getCapacity(int slot, ItemResource resource) {
+				protected int getCapacity(int slot, ItemVariant resource) {
 					return stackLimit.applyAsInt(slot, resource);
 				}
 
 				@Override
-				protected int getCapacityNoInit(int slot, ItemResource resource) {
+				protected int getCapacityNoInit(int slot, ItemVariant resource) {
 					return stackLimit.applyAsInt(slot, resource);
 				}
 

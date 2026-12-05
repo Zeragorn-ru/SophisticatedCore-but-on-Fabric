@@ -91,7 +91,7 @@ public class FeedingUpgradeWrapper extends UpgradeWrapperBase<FeedingUpgradeWrap
 			ItemStack singleItemCopy = stack.copy();
 			singleItemCopy.setCount(1);
 
-			if (singleItemCopy.use(level, player, InteractionHand.MAIN_HAND) == InteractionResult.CONSUME) {
+			if (singleItemCopy.use(level, player, InteractionHand.MAIN_HAND).consumesAction()) {
 				stack.shrink(1);
 				inventory.setStackInSlot(slot, stack);
 

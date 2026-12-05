@@ -147,21 +147,9 @@ public class RecipeHelperTest {
 	}
 
 	private static Level getLevelWithRecipeManagerFor(List<RecipeHolder<CraftingRecipe>> craftingRecipes) {
-		RecipeMap mocRecipeMap = mock(RecipeMap.class);
-		when(mocRecipeMap.getRecipesFor(eq(RecipeType.CRAFTING), any(CraftingInput.class), any())).thenAnswer(i -> {
-			List<RecipeHolder<CraftingRecipe>> matchingRecipes = new ArrayList<>();
-			CraftingInput craftingInput = i.getArgument(1);
-			Level level = i.getArgument(2);
-			for (RecipeHolder<CraftingRecipe> craftingRecipe : craftingRecipes) {
-				if (craftingRecipe.value().matches(craftingInput, level)) {
-					matchingRecipes.add(craftingRecipe);
-				}
-			}
-			return matchingRecipes.stream();
-		});
-
 		RecipeManager mockRecipeManager = mock(RecipeManager.class);
-		when(mockRecipeManager.recipeMap()).thenReturn(mocRecipeMap);
+		// RecipeHelper rebuilds its RecipeMap from the manager's recipes in the order given
+		when(mockRecipeManager.getRecipes()).thenAnswer(i -> new ArrayList<RecipeHolder<?>>(craftingRecipes));
 
 		ServerLevel level = mock(ServerLevel.class);
 		when(level.recipeAccess()).thenReturn(mockRecipeManager);
@@ -197,7 +185,7 @@ public class RecipeHelperTest {
 
 	@AfterEach
 	void clearCache() {
-		RecipeHelper.onRecipesUpdated(null);
+		RecipeHelper.onRecipesUpdated();
 	}
 
 	@ParameterizedTest

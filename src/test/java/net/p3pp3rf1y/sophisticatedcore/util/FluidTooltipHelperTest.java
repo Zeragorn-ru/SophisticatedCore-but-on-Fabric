@@ -4,8 +4,11 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.level.material.Fluid;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariantAttributes;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
+import net.minecraft.core.Holder;
+import org.mockito.MockedStatic;
 import net.p3pp3rf1y.sophisticatedcore.init.ModFluids;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,21 +21,25 @@ import static org.mockito.Mockito.*;
 
 class FluidTooltipHelperTest {
 	private Locale previousLocale;
+	private MockedStatic<FluidVariantAttributes> attributes;
 
 	@BeforeEach
 	void useEnglishFormatting() {
 		previousLocale = Locale.getDefault();
 		Locale.setDefault(Locale.US);
+		attributes = mockStatic(FluidVariantAttributes.class);
+		attributes.when(() -> FluidVariantAttributes.getName(any(FluidVariant.class))).thenReturn(Component.translatable("fluid.test.contents"));
 	}
 
 	@AfterEach
 	void restoreLocale() {
+		attributes.close();
 		Locale.setDefault(previousLocale);
 	}
 
 	@Test
 	void getContentsTooltipGroupsFluidAmountAndCapacity() {
-		FluidStack fluid = fluid(1_234_567, false);
+		ResourceAmount<FluidVariant> fluid = fluid(1_234_567, false);
 
 		Component result = FluidTooltipHelper.getContentsTooltip(fluid, 2_000_000);
 
@@ -43,7 +50,7 @@ class FluidTooltipHelperTest {
 
 	@Test
 	void getFluidTooltipUsesCustomTranslationWithAbbreviatedAmountAndColors() {
-		FluidStack fluid = fluid(1_234_567, false);
+		ResourceAmount<FluidVariant> fluid = fluid(1_234_567, false);
 
 		Component result = FluidTooltipHelper.getFluidTooltip(fluid, "custom.fluid");
 
@@ -59,7 +66,7 @@ class FluidTooltipHelperTest {
 
 	@Test
 	void getFluidTooltipGroupsFluidAmountAndCapacity() {
-		FluidStack fluid = fluid(1_234_567, false);
+		ResourceAmount<FluidVariant> fluid = fluid(1_234_567, false);
 
 		Component result = FluidTooltipHelper.getFluidTooltip(fluid, 2_000_000);
 
@@ -74,9 +81,9 @@ class FluidTooltipHelperTest {
 
 	@Test
 	void getContentsTooltipUsesExperienceLevelsForAmountAndCapacity() {
-		FluidStack fluid = fluid(6_300, true);
+		ResourceAmount<FluidVariant> fluid = fluid(6_300, true);
 
-		Component result = FluidTooltipHelper.getContentsTooltip(fluid, 27_900);
+		Component result = FluidTooltipHelper.getContentsTooltip(fluid, 27_900 * 81L);
 
 		TranslatableContents gauge = contents(result);
 		assertEquals("gui.sophisticatedcore.upgrades.tank.xp_contents_tooltip", gauge.getKey());
@@ -85,7 +92,7 @@ class FluidTooltipHelperTest {
 
 	@Test
 	void getFluidTooltipUsesExperienceLevelsInsteadOfCustomMillibucketTranslation() {
-		FluidStack fluid = fluid(6_300, true);
+		ResourceAmount<FluidVariant> fluid = fluid(6_300, true);
 
 		Component result = FluidTooltipHelper.getFluidTooltip(fluid, "custom.fluid");
 
@@ -96,9 +103,9 @@ class FluidTooltipHelperTest {
 
 	@Test
 	void getFluidTooltipUsesExperienceLevelsForAmountAndCapacity() {
-		FluidStack fluid = fluid(6_300, true);
+		ResourceAmount<FluidVariant> fluid = fluid(6_300, true);
 
-		Component result = FluidTooltipHelper.getFluidTooltip(fluid, 27_900);
+		Component result = FluidTooltipHelper.getFluidTooltip(fluid, 27_900 * 81L);
 
 		TranslatableContents withCapacity = contents(result);
 		assertEquals("item.sophisticatedcore.storage.tooltip.fluid_xp_with_capacity", withCapacity.getKey());
@@ -110,22 +117,22 @@ class FluidTooltipHelperTest {
 	void getContentsTooltipFormatsEmptyFluidInMillibuckets() {
 		int capacity = 27_900;
 
-		Component result = FluidTooltipHelper.getContentsTooltip(FluidStack.EMPTY, capacity);
+		Component result = FluidTooltipHelper.getContentsTooltip(new ResourceAmount<>(FluidVariant.blank(), 0), capacity);
 
 		assertArrayEquals(new Object[]{"0", "27,900"}, contents(result).getArgs());
 	}
 
-	@SuppressWarnings("deprecation")
-	private static FluidStack fluid(int amount, boolean experience) {
-		FluidStack stack = mock(FluidStack.class);
+	@SuppressWarnings("unchecked")
+	private static ResourceAmount<FluidVariant> fluid(int amount, boolean experience) {
+		FluidVariant variant = mock(FluidVariant.class);
 		Fluid fluid = mock(Fluid.class);
-		FluidType type = mock(FluidType.class);
-		when(stack.getAmount()).thenReturn(amount);
-		when(stack.getFluid()).thenReturn(fluid);
-		when(fluid.is(ModFluids.EXPERIENCE_TAG)).thenReturn(experience);
-		when(stack.getFluidType()).thenReturn(type);
-		when(type.getDescriptionId(stack)).thenReturn("fluid.test.contents");
-		return stack;
+		Holder.Reference<Fluid> holder = mock(Holder.Reference.class);
+		when(variant.isBlank()).thenReturn(false);
+		when(variant.getFluid()).thenReturn(fluid);
+		when(fluid.builtInRegistryHolder()).thenReturn(holder);
+		when(holder.is(ModFluids.EXPERIENCE_TAG)).thenReturn(experience);
+		// experience amounts in the original test are millibuckets; Fabric amounts are droplets (81 per millibucket)
+		return new ResourceAmount<>(variant, experience ? amount * 81L : amount);
 	}
 
 	private static TranslatableContents contents(Component component) {
