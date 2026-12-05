@@ -51,6 +51,7 @@ public class Config {
 	public static class Common {
 		private boolean configChanged = false;
 		public final EnabledItems enabledItems;
+		public final ModConfigSpec.IntValue windowedSyncThreshold;
 
 		/** Called from ForgeConfigAPIPort's reloading event (see SophisticatedCoreFabric). */
 		public void onConfigReload() {
@@ -59,6 +60,8 @@ public class Config {
 
 		Common(ModConfigSpec.Builder builder) {
 			enabledItems = new EnabledItems(builder, () -> configChanged = true);
+			windowedSyncThreshold = builder.comment("Storages with more storage slots than this only synchronize the slots around the page the player is looking at (plus search results) instead of every slot")
+					.defineInRange("windowedSyncThreshold", 300, 0, Integer.MAX_VALUE);
 		}
 
 		public void saveIfChanged() {

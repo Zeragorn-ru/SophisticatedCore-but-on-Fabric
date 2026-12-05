@@ -20,6 +20,16 @@ import net.p3pp3rf1y.sophisticatedcore.network.SyncSlotStackPayload;
 import java.util.List;
 
 public class HighStackCountSynchronizer implements ContainerSynchronizer {
+	/** Test-only seam: when set, sees every payload the storage menus send to a player through {@link #send}. */
+	public static java.util.function.BiConsumer<ServerPlayer, net.minecraft.network.protocol.common.custom.CustomPacketPayload> sendObserver = null;
+
+	public static void send(ServerPlayer player, net.minecraft.network.protocol.common.custom.CustomPacketPayload payload) {
+		if (sendObserver != null) {
+			sendObserver.accept(player, payload);
+		}
+		ServerPlayNetworking.send(player, payload);
+	}
+
 	private final ServerPlayer player;
 
 	private final LoadingCache<TypedDataComponent<?>, Integer> cache;
@@ -38,13 +48,13 @@ public class HighStackCountSynchronizer implements ContainerSynchronizer {
 
 	@Override
 	public void sendInitialData(AbstractContainerMenu containerMenu, List<ItemStack> stacks, ItemStack carriedStack, int[] dataSlots) {
-		ServerPlayNetworking.send(player,
+		send(player,
 				new SyncContainerStacksPayload(containerMenu.containerId, containerMenu.incrementStateId(), stacks, carriedStack));
 	}
 
 	@Override
 	public void sendSlotChange(AbstractContainerMenu containerMenu, int slotInd, ItemStack stack) {
-		ServerPlayNetworking.send(player, new SyncSlotStackPayload(containerMenu.containerId, containerMenu.incrementStateId(), slotInd, stack));
+		send(player, new SyncSlotStackPayload(containerMenu.containerId, containerMenu.incrementStateId(), slotInd, stack));
 	}
 
 	@Override

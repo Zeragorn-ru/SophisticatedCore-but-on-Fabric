@@ -78,6 +78,16 @@ public class InventoryScrollPanel extends AbstractScrollArea {
 		return Math.min(scrolledRows / visibleRows, pageCount - 1);
 	}
 
+	/**
+	 * @return flat [start, end) slot range covering the current page plus one page before and after (preload) for windowed sync;
+	 * only meaningful when no search filter hides slots.
+	 */
+	public int[] getViewWindow() {
+		int visibleSlots = getVisibleRows() * slotsInARow;
+		int first = firstSlotIndex + (int) (scrollAmount() / ROW_HEIGHT) * slotsInARow;
+		return new int[] {Math.max(firstSlotIndex, first - visibleSlots), Math.min(firstSlotIndex + numberOfSlots, first + 2 * visibleSlots)};
+	}
+
 	public void setPage(int page) {
 		int visibleRows = getVisibleRows();
 		int maxScrollRows = Math.max(0, getContentRows() - visibleRows);

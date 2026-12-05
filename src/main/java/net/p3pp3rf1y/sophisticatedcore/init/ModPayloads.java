@@ -24,6 +24,9 @@ public class ModPayloads {
 		serverbound(SyncContainerClientDataPayload.TYPE, SyncContainerClientDataPayload.STREAM_CODEC, SyncContainerClientDataPayload::handlePayload);
 		serverbound(TransferFullSlotPayload.TYPE, TransferFullSlotPayload.STREAM_CODEC, TransferFullSlotPayload::handlePayload);
 		clientbound(SyncContainerStacksPayload.TYPE, SyncContainerStacksPayload.STREAM_CODEC);
+		serverbound(SetViewWindowPayload.TYPE, SetViewWindowPayload.STREAM_CODEC, SetViewWindowPayload::handlePayload);
+		clientbound(SyncSlotRangePayload.TYPE, SyncSlotRangePayload.STREAM_CODEC);
+		clientbound(SyncWindowedModePayload.TYPE, SyncWindowedModePayload.STREAM_CODEC);
 		clientbound(SyncSlotStackPayload.TYPE, SyncSlotStackPayload.STREAM_CODEC);
 		clientbound(SyncRecentCraftedResultsPayload.TYPE, SyncRecentCraftedResultsPayload.STREAM_CODEC);
 		clientbound(SyncPlayerSettingsPayload.TYPE, SyncPlayerSettingsPayload.STREAM_CODEC);

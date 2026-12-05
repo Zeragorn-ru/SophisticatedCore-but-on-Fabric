@@ -68,6 +68,18 @@ public final class ClientPayloadHandlers {
 		player.containerMenu.setItem(payload.slotNumber(), payload.stateId(), payload.stack());
 	}
 
+	static void onSyncSlotRange(net.p3pp3rf1y.sophisticatedcore.network.SyncSlotRangePayload payload, ClientPlayNetworking.Context context) {
+		if (context.player().containerMenu instanceof StorageContainerMenuBase<?> menu && menu.containerId == payload.windowId()) {
+			menu.applySlotRange(payload.stateId(), payload.startIndex(), payload.stacks());
+		}
+	}
+
+	static void onSyncWindowedMode(net.p3pp3rf1y.sophisticatedcore.network.SyncWindowedModePayload payload, ClientPlayNetworking.Context context) {
+		if (context.player().containerMenu instanceof StorageContainerMenuBase<?> menu && menu.containerId == payload.windowId()) {
+			menu.setClientWindowed(payload.windowed());
+		}
+	}
+
 	static void onSyncRecentCraftedResults(SyncRecentCraftedResultsPayload payload, ClientPlayNetworking.Context context) {
 		RecentCraftedResultStorage.updateClientRecentResults(payload.recentResults());
 		if (context.player().containerMenu instanceof StorageContainerMenuBase<?> menu) {

@@ -244,6 +244,99 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 		return slots.size();
 	}
 
+	// ---- windowed synchronization of big storages ----
+	public static final int MAX_WINDOW_SLOTS = 4096;
+	private static final int INITIAL_WINDOW_SLOTS = 180;
+	/** Test-only: overrides the windowedSyncThreshold config value when not null. */
+	public static Integer windowedSyncThresholdOverride = null;
+	private SlotWindow viewWindow = null;
+	private SlotWindow searchWindow = SlotWindow.EMPTY;
+	private SlotWindow effectiveWindow = null;
+	private boolean clientWindowed = false;
+
+	public static int getWindowedSyncThreshold() {
+		if (windowedSyncThresholdOverride != null) {
+			return windowedSyncThresholdOverride;
+		}
+		try {
+			return net.p3pp3rf1y.sophisticatedcore.Config.COMMON.windowedSyncThreshold.get();
+		} catch (IllegalStateException e) {
+			return 300;
+		}
+	}
+
+	/** Server side: true when this (big) storage only synchronizes the slots inside the client's window. */
+	public boolean isWindowedSync() {
+		return player instanceof ServerPlayer && getNumberOfStorageInventorySlots() > getWindowedSyncThreshold();
+	}
+
+	/** Client side: the server announced windowed mode, so the screen must announce its view window. */
+	public boolean isClientWindowed() {
+		return clientWindowed;
+	}
+
+	public void setClientWindowed(boolean clientWindowed) {
+		this.clientWindowed = clientWindowed;
+	}
+
+	public SlotWindow getSyncWindow() {
+		if (effectiveWindow == null) {
+			SlotWindow base = viewWindow != null ? viewWindow : SlotWindow.of(new int[] {0, INITIAL_WINDOW_SLOTS}, getNumberOfStorageInventorySlots(), MAX_WINDOW_SLOTS);
+			effectiveWindow = base.union(searchWindow);
+		}
+		return effectiveWindow;
+	}
+
+	/** Server side: replaces the client's view window; slots newly entering the effective window are sent in one payload per contiguous run. */
+	public void setViewWindow(int[] flatRanges) {
+		if (!isWindowedSync()) {
+			return;
+		}
+		SlotWindow old = getSyncWindow();
+		viewWindow = SlotWindow.of(flatRanges, getNumberOfStorageInventorySlots(), MAX_WINDOW_SLOTS);
+		effectiveWindow = viewWindow.union(searchWindow);
+		sendWindowEntered(effectiveWindow.minus(old));
+	}
+
+	/** Server side: adds slots (e.g. search results) to the window until the search is cleared. */
+	public void setSearchWindow(SlotWindow newSearchWindow) {
+		if (!isWindowedSync()) {
+			return;
+		}
+		SlotWindow old = getSyncWindow();
+		searchWindow = newSearchWindow;
+		SlotWindow base = viewWindow != null ? viewWindow : SlotWindow.of(new int[] {0, INITIAL_WINDOW_SLOTS}, getNumberOfStorageInventorySlots(), MAX_WINDOW_SLOTS);
+		effectiveWindow = base.union(searchWindow);
+		sendWindowEntered(effectiveWindow.minus(old));
+	}
+
+	private void sendWindowEntered(SlotWindow entered) {
+		if (!(player instanceof ServerPlayer serverPlayer)) {
+			return;
+		}
+		for (int r = 0; r < entered.rangeCount(); r++) {
+			int start = entered.rangeStart(r);
+			int end = entered.rangeEnd(r);
+			List<ItemStack> stacks = new ArrayList<>(end - start);
+			for (int i = start; i < end; i++) {
+				ItemStack stack = slots.get(i).getItem();
+				stacks.add(stack.copy());
+				remoteSlots.get(i).force(stack);
+				lastSlots.set(i, stack.copy());
+			}
+			HighStackCountSynchronizer.send(serverPlayer, new SyncSlotRangePayload(containerId, incrementStateId(), start, stacks));
+		}
+	}
+
+	/** Client side: applies the contents of a slot range announced by the server. */
+	public void applySlotRange(int stateId, int startIndex, List<ItemStack> stacks) {
+		isUpdatingFromPacket = true;
+		for (int i = 0; i < stacks.size() && startIndex + i < getNumberOfStorageInventorySlots(); i++) {
+			setItem(startIndex + i, stateId, stacks.get(i));
+		}
+		isUpdatingFromPacket = false;
+	}
+
 	public int getNumberOfStorageInventorySlots() {
 		return storageWrapper.getInventoryHandler().size();
 	}
@@ -952,6 +1045,11 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 		this.upgradeChangeListener = upgradeChangeListener;
 	}
 
+	/** Rebuilds upgrade settings containers (and their slots) on both sides after upgrades hosted in a nested-upgrade container (omni) changed. */
+	public void reloadUpgradeControlsForNestedChange() {
+		reloadUpgradeControl(false);
+	}
+
 	public void refreshUpgradeControls() {
 		if (isClientSide()) {
 			reloadUpgradeControl(false);
@@ -1023,8 +1121,14 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 	@Override
 	public void sendAllDataToRemote() {
 		List<ItemStack> allRemoteStacks = NonNullList.create();
+		boolean windowed = isWindowedSync();
+		SlotWindow window = windowed ? getSyncWindow() : null;
+		int storageSlots = getNumberOfStorageInventorySlots();
+		if (windowed && player instanceof ServerPlayer serverPlayer) {
+			HighStackCountSynchronizer.send(serverPlayer, new SyncWindowedModePayload(containerId, true));
+		}
 		for (int i = 0; i < getInventorySlotsSize(); ++i) {
-			ItemStack stack = slots.get(i).getItem();
+			ItemStack stack = windowed && i < storageSlots && !window.contains(i) ? ItemStack.EMPTY : slots.get(i).getItem();
 			allRemoteStacks.add(stack.copy());
 			remoteSlots.get(i).force(stack);
 		}
@@ -1729,8 +1833,16 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 		}
 
 		synchronizeCarriedToRemote();
-		broadcastChangesIn(lastUpgradeSlots, remoteUpgradeSlots, upgradeSlots, getFirstUpgradeSlot());
-		broadcastChangesIn(lastSlots, remoteSlots, slots, 0);
+		broadcastChangesIn(lastUpgradeSlots, remoteUpgradeSlots, upgradeSlots, getFirstUpgradeSlot(), 0, upgradeSlots.size());
+		if (isWindowedSync()) {
+			SlotWindow window = getSyncWindow();
+			for (int r = 0; r < window.rangeCount(); r++) {
+				broadcastChangesIn(lastSlots, remoteSlots, slots, 0, window.rangeStart(r), window.rangeEnd(r));
+			}
+			broadcastChangesIn(lastSlots, remoteSlots, slots, 0, getNumberOfStorageInventorySlots(), slots.size());
+		} else {
+			broadcastChangesIn(lastSlots, remoteSlots, slots, 0, 0, slots.size());
+		}
 
 		if (inventorySlotStackChanged) {
 			inventorySlotStackChanged = false;
@@ -1750,8 +1862,8 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 	}
 
 	private void broadcastChangesIn(NonNullList<ItemStack> lastSlotsCollection, NonNullList<RemoteSlot> remoteSlotsCollection, List<Slot> slotsCollection,
-			int slotIndexOffset) {
-		for (int i = 0; i < slotsCollection.size(); ++i) {
+			int slotIndexOffset, int from, int to) {
+		for (int i = from; i < to && i < slotsCollection.size(); ++i) {
 			Slot slot = slotsCollection.get(i);
 			ItemStack itemstack = slot.getItem();
 			Supplier<ItemStack> supplier = Suppliers.memoize(itemstack::copy);

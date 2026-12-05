@@ -1627,6 +1627,26 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 	protected void containerTick() {
 		super.containerTick();
 		settingsTabControl.tick();
+		updateViewWindow();
+	}
+
+	private static final int VIEW_WINDOW_DEBOUNCE_TICKS = 3;
+	private int[] lastSentViewWindow = null;
+	private int ticksSinceViewWindowSent = VIEW_WINDOW_DEBOUNCE_TICKS;
+
+	/** In windowed sync mode tells the server which storage slots are needed: current page plus one page on each side. */
+	private void updateViewWindow() {
+		ticksSinceViewWindowSent++;
+		if (!getMenu().isClientWindowed() || ticksSinceViewWindowSent < VIEW_WINDOW_DEBOUNCE_TICKS) {
+			return;
+		}
+		int[] window = inventoryScrollPanel != null ? inventoryScrollPanel.getViewWindow() : new int[] {0, getMenu().getNumberOfStorageInventorySlots()};
+		if (java.util.Arrays.equals(window, lastSentViewWindow)) {
+			return;
+		}
+		lastSentViewWindow = window;
+		ticksSinceViewWindowSent = 0;
+		ClientPlayNetworking.send(new net.p3pp3rf1y.sophisticatedcore.network.SetViewWindowPayload(getMenu().containerId, window));
 	}
 
 	private class TransferButton extends Button {
