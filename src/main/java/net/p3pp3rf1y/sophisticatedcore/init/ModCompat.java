@@ -3,6 +3,7 @@ package net.p3pp3rf1y.sophisticatedcore.init;
 import net.p3pp3rf1y.sophisticatedcore.compat.CompatInfo;
 import net.p3pp3rf1y.sophisticatedcore.compat.CompatModIds;
 import net.p3pp3rf1y.sophisticatedcore.compat.CompatRegistry;
+import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.emi.EmiCompat;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.jei.JeiCompat;
 
 public class ModCompat {
@@ -11,6 +12,7 @@ public class ModCompat {
 
 	public static void register() {
 		CompatRegistry.registerCompat(new CompatInfo(CompatModIds.JEI), () -> new JeiCompat());
+		CompatRegistry.registerCompat(new CompatInfo(CompatModIds.EMI), () -> new EmiCompat());
 		// TODO(port): the remaining compats (craftingtweaks, create, curios, ftbchunks, inventorysorter, iris, itemborders, mousetweaks,
 		// openpartiesandclaims, reliquary, trashslot) are excluded from the Fabric build in build.gradle. Re-register each here once it is ported:
 		// CompatRegistry.registerCompat(new CompatInfo(CompatModIds.CRAFTING_TWEAKS), () -> new CraftingTweaksCompat());

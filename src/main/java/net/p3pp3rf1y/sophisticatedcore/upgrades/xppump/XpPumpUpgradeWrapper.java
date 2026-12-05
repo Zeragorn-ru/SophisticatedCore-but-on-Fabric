@@ -7,7 +7,9 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -77,8 +79,8 @@ public class XpPumpUpgradeWrapper extends UpgradeWrapperBase<XpPumpUpgradeWrappe
 		getRandomDamagedItemWithMending(player).ifPresent(itemInfo -> {
 			SingleSlotStorage<ItemVariant> handlerSlot = itemInfo.handler.getSlot(itemInfo.slot);
 			ItemStack itemStack = handlerSlot.getResource().toStack((int) handlerSlot.getAmount());
-			if (!itemStack.isEmpty() && itemStack.isDamaged() && getXpRepairRatio(itemStack) > 0) {
-				float xpToTryDrain = Math.min(xpPumpUpgradeConfig.maxXpPointsPerMending.get(), itemStack.getDamageValue() / getXpRepairRatio(itemStack));
+			if (!itemStack.isEmpty() && itemStack.isDamaged() && getXpRepairRatio(player, itemStack) > 0) {
+				float xpToTryDrain = Math.min(xpPumpUpgradeConfig.maxXpPointsPerMending.get(), itemStack.getDamageValue() / getXpRepairRatio(player, itemStack));
 				if (xpToTryDrain > 0) {
 					storageWrapper.getFluidHandler().ifPresent(fluidHandler -> {
 						long extracted;
@@ -90,7 +92,7 @@ public class XpPumpUpgradeWrapper extends UpgradeWrapperBase<XpPumpUpgradeWrappe
 							tx.commit();
 						}
 						float xpDrained = dropletsToExperience(extracted);
-						int durabilityToRepair = (int) (xpDrained * getXpRepairRatio(itemStack));
+						int durabilityToRepair = (int) (xpDrained * getXpRepairRatio(player, itemStack));
 						itemStack.setDamageValue(itemStack.getDamageValue() - durabilityToRepair);
 						InventoryHelper.set(itemInfo.handler, itemInfo.slot, ItemVariant.of(itemStack), itemStack.getCount());
 					});
@@ -143,8 +145,14 @@ public class XpPumpUpgradeWrapper extends UpgradeWrapperBase<XpPumpUpgradeWrappe
 		return XpHelper.liquidToExperience((int) (droplets / TankContainerHandler.MILLIBUCKET));
 	}
 
-	// TODO(port): NeoForge IItemExtension.getXpRepairRatio has no vanilla equivalent; keeping its default of 2.
-	private static float getXpRepairRatio(ItemStack stack) {
+	/**
+	 * Durability repaired per xp point; vanilla computes it from the stack's repair_with_xp enchantment effects (2 for Mending),
+	 * which is what NeoForge's getXpRepairRatio defaulted to.
+	 */
+	private static float getXpRepairRatio(Player player, ItemStack stack) {
+		if (player.level() instanceof ServerLevel serverLevel) {
+			return EnchantmentHelper.modifyDurabilityToRepairFromXp(serverLevel, stack, 100) / 100F;
+		}
 		return 2F;
 	}
 

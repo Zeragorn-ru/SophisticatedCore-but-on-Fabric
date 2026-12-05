@@ -4,7 +4,7 @@ import dev.emi.emi.api.EmiDragDropHandler;
 import dev.emi.emi.api.stack.EmiStack;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.SettingsScreen;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.SetMemorySlotPayload;
 import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsTab;
@@ -35,7 +35,7 @@ public class EmiSettingsGhostDragDropHandler<T extends SettingsScreen> extends E
 
 					ItemStack stack = stacks.getFirst().getItemStack();
 					if (slot.mayPlace(stack)) {
-						ClientPacketDistributor.sendToServer(new SetMemorySlotPayload(stack, slot.index));
+						ClientPlayNetworking.send(new SetMemorySlotPayload(stack, slot.index));
 					}
 				}
 		);

@@ -1,6 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.xppump;
 
-import net.p3pp3rf1y.sophisticatedcore.Config.ModConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 public class XpPumpUpgradeConfig {
 	public final ModConfigSpec.IntValue maxXpPointsPerMending;

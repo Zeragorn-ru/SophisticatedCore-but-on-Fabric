@@ -1,6 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.pump;
 
-import net.p3pp3rf1y.sophisticatedcore.Config.ModConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 public class PumpUpgradeConfig {
 	public final ModConfigSpec.IntValue maxInputOutput;

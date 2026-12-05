@@ -41,6 +41,10 @@ repositories {
         url "https://www.cursemaven.com"
         content { includeGroup "curse.maven" }
     }
+    maven {
+        url = "https://api.modrinth.com/maven"
+        content { includeGroup "maven.modrinth" }
+    }
     mavenCentral()
 }
 
@@ -65,7 +69,6 @@ sourceSets.main.java {
     exclude 'net/p3pp3rf1y/sophisticatedcore/compat/mousetweaks/**'
     exclude 'net/p3pp3rf1y/sophisticatedcore/compat/openpartiesandclaims/**'
     exclude 'net/p3pp3rf1y/sophisticatedcore/compat/recipeviewers/rei/**'
-    exclude 'net/p3pp3rf1y/sophisticatedcore/compat/recipeviewers/emi/**'
     exclude 'net/p3pp3rf1y/sophisticatedcore/compat/reliquary/**'
     exclude 'net/p3pp3rf1y/sophisticatedcore/compat/sawmill/**'
     exclude 'net/p3pp3rf1y/sophisticatedcore/compat/trashslot/**'
@@ -82,11 +85,21 @@ dependencies {
     compileOnly "com.google.code.findbugs:jsr305:3.0.2"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    // Team Reborn Energy (EnergyStorage API, replaces NeoForge energy transfer); needed at runtime
+    api "teamreborn:energy:5.0.0"
+    // NeoForge ModConfigSpec / ModConfig on Fabric
+    api("maven.modrinth:forge-config-api-port:${project.forge_config_api_port_version}") { transitive = false }
 
     // JEI (transitive deps skipped: its config lib is not on public mavens)
     compileOnly("mezz.jei:jei-26.2-common-api:${jei_version}") { transitive = false }
     compileOnly("mezz.jei:jei-26.2-fabric-api:${jei_version}") { transitive = false }
     compileOnly("mezz.jei:jei-26.2-common:${jei_version}") { transitive = false }
+    // JEI runtime for dev (Modrinth version ids: jei 30.48.0.244, mezz_config 0.7.1)
+    localRuntime "maven.modrinth:jei:j62WSkzi"
+    localRuntime "maven.modrinth:mezzconfig:635tQHQK"
+    // EMI Port Forward (community EMI fork for 26.x; keeps dev.emi.emi.api)
+    compileOnly("maven.modrinth:pf-emi:rQST5TGI") { transitive = false }
+    localRuntime "maven.modrinth:pf-emi:rQST5TGI"
 }
 
 processResources {

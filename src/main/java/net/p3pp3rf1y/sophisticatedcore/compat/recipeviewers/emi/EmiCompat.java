@@ -2,19 +2,17 @@ package net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.emi;
 
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.Slot;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.registration.PayloadRegistrar;
-import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.compat.ICompat;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SettingsContainerMenu;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.CommonPayloads;
 
 public class EmiCompat implements ICompat {
 	@Override
-	public void init(IEventBus modBus) {
+	public void init() {
 		SettingsContainerMenu.setConstructCallback(menu -> menu.addInternalCompatibilitySlot(new EmiAnchorSlot()));
-		modBus.addListener(this::registerPackets);
+		registerPackets();
 	}
 
 	@Override
@@ -22,11 +20,12 @@ public class EmiCompat implements ICompat {
 		//noop
 	}
 
-	private void registerPackets(final RegisterPayloadHandlersEvent event) {
-		final PayloadRegistrar registrar = event.registrar(SophisticatedCore.MOD_ID).versioned(SophisticatedCore.getNetworkProtocolVersion());
-		registrar.optional().playToServer(EmiTransferRecipePayload.TYPE, EmiTransferRecipePayload.STREAM_CODEC, EmiTransferRecipePayload::handlePayload);
+	private void registerPackets() {
+		PayloadTypeRegistry.serverboundPlay().register(EmiTransferRecipePayload.TYPE, EmiTransferRecipePayload.STREAM_CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(EmiTransferRecipePayload.TYPE,
+				(payload, context) -> EmiTransferRecipePayload.handlePayload(payload, context));
 
-		CommonPayloads.registerPackets(registrar);
+		CommonPayloads.registerPackets();
 	}
 
 	private static class EmiAnchorSlot extends Slot {

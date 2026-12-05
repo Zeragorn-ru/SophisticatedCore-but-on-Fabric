@@ -11,14 +11,18 @@
   "environment": "*",
   "entrypoints": {
     "main": ["net.p3pp3rf1y.sophisticatedcore.SophisticatedCoreFabric"],
-    "client": ["net.p3pp3rf1y.sophisticatedcore.client.SophisticatedCoreFabricClient"]
+    "client": ["net.p3pp3rf1y.sophisticatedcore.client.SophisticatedCoreFabricClient"],
+    "emi": ["net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.emi.CoreEmiPlugin"],
+    "jei_mod_plugin": ["net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.jei.CoreJeiPlugin"]
   },
   "accessWidener": "sophisticatedcore.classtweaker",
   "mixins": ["sophisticatedcore.mixins.json"],
   "depends": {
     "fabricloader": ">=${loader_version}",
     "fabric-api": "*",
+    "team_reborn_energy": "*",
+    "forgeconfigapiport": "*",
     "minecraft": "~${minecraft_version}"
   },
-  "suggests": { "jei": "*" }
+  "suggests": { "jei": "*", "emi": "*" }
 }

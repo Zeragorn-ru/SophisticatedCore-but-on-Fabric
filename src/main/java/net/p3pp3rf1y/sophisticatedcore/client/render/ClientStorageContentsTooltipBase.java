@@ -167,7 +167,7 @@ public abstract class ClientStorageContentsTooltipBase implements ClientTooltipC
 		wrapper.getEnergyHandler()
 				.ifPresent(energyStorage -> tooltipLines.add(Component
 						.translatable(getEnergyTooltipTranslation(),
-								Component.literal(CountAbbreviator.abbreviate(energyStorage.getAmountAsInt())).withStyle(ChatFormatting.WHITE))
+								Component.literal(CountAbbreviator.abbreviate((int) Math.min(Integer.MAX_VALUE, energyStorage.getAmount()))).withStyle(ChatFormatting.WHITE))
 						.withStyle(ChatFormatting.RED)));
 	}
 

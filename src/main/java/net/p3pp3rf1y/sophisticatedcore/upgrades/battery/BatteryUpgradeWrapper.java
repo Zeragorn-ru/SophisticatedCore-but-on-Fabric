@@ -10,7 +10,10 @@ import net.minecraft.world.level.Level;
 import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.transaction.base.SnapshotParticipant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
+import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
+import team.reborn.energy.api.EnergyStorage;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.renderdata.RenderData;
@@ -26,6 +29,7 @@ import java.util.function.Consumer;
 public class BatteryUpgradeWrapper extends UpgradeWrapperBase<BatteryUpgradeWrapper, BatteryUpgradeItem>
 		implements
 			IRenderedBatteryUpgrade,
+			EnergyStorage,
 			ITickableUpgrade,
 			IStackableContentsUpgrade {
 	public static final int INPUT_SLOT = 0;
@@ -33,7 +37,7 @@ public class BatteryUpgradeWrapper extends UpgradeWrapperBase<BatteryUpgradeWrap
 	private Consumer<RenderData.BatteryRenderData> updateBatteryRenderDataCallback;
 	private final BatteryComponentItemHandler inventory;
 	private int energyStored;
-	private final EnergyJournal energyJournal; // TODO(port): energy - was EnergyHandler, kept as Fabric snapshot participant
+	private final EnergyJournal energyJournal;
 
 	protected BatteryUpgradeWrapper(IStorageWrapper storageWrapper, ItemStack upgrade, Consumer<ItemStack> upgradeSaveHandler) {
 		super(storageWrapper, upgrade, upgradeSaveHandler);
@@ -44,20 +48,26 @@ public class BatteryUpgradeWrapper extends UpgradeWrapperBase<BatteryUpgradeWrap
 		upgrade.remove(DataComponents.CONTAINER);
 		inventory = new BatteryComponentItemHandler(upgrade);
 		energyStored = getEnergyStored(upgrade);
+		energyJournal.serializedEnergy = energyStored;
 	}
 
 	public static int getEnergyStored(ItemStack upgrade) {
 		return upgrade.getOrDefault(ModCoreDataComponents.ENERGY_STORED.get(), 0);
 	}
 
-	public int insert(int amount, TransactionContext tx) {
-		return innerReceiveEnergy(amount, tx);
+	@Override
+	public long insert(long maxAmount, TransactionContext tx) {
+		return innerReceiveEnergy(maxAmount, tx);
 	}
 
-	private int innerReceiveEnergy(int maxReceive, TransactionContext tx) {
-		int ret = (int) Math.min(getCapacityAsLong() - energyStored, Math.min(getMaxInOut(), maxReceive));
+	private long innerReceiveEnergy(long maxReceive, TransactionContext tx) {
+		long ret = Math.min(getCapacityAsLong() - energyStored, Math.min(getMaxInOut(), maxReceive));
+		if (ret <= 0) {
+			return 0;
+		}
 		energyJournal.updateSnapshots(tx);
-		energyStored += ret;
+		energyStored += (int) ret;
+		forceUpdateBatteryRenderData();
 		return ret;
 	}
 
@@ -67,15 +77,30 @@ public class BatteryUpgradeWrapper extends UpgradeWrapperBase<BatteryUpgradeWrap
 		forceUpdateBatteryRenderData();
 	}
 
-	public int extract(int amount, TransactionContext tx) {
-		return innerExtractEnergy(amount, tx);
+	@Override
+	public long extract(long maxAmount, TransactionContext tx) {
+		return innerExtractEnergy(maxAmount, tx);
 	}
 
-	private int innerExtractEnergy(int maxExtract, TransactionContext tx) {
-		int ret = Math.min(energyStored, Math.min(getMaxInOut(), maxExtract));
+	private long innerExtractEnergy(long maxExtract, TransactionContext tx) {
+		long ret = Math.min(energyStored, Math.min(getMaxInOut(), maxExtract));
+		if (ret <= 0) {
+			return 0;
+		}
 		energyJournal.updateSnapshots(tx);
-		energyStored -= ret;
+		energyStored -= (int) ret;
+		forceUpdateBatteryRenderData();
 		return ret;
+	}
+
+	@Override
+	public long getAmount() {
+		return energyStored;
+	}
+
+	@Override
+	public long getCapacity() {
+		return getCapacityAsLong();
 	}
 
 	public long getAmountAsLong() {
@@ -108,13 +133,52 @@ public class BatteryUpgradeWrapper extends UpgradeWrapperBase<BatteryUpgradeWrap
 	@Override
 	public void forceUpdateBatteryRenderData() {
 		RenderData.BatteryRenderData batteryRenderData = new RenderData.BatteryRenderData(Mth.clamp((float) energyStored / getCapacityAsLong(), 0, 1));
-		updateBatteryRenderDataCallback.accept(batteryRenderData);
+		if (updateBatteryRenderDataCallback != null) {
+			updateBatteryRenderDataCallback.accept(batteryRenderData);
+		}
 	}
 
 	@Override
 	public void tick(@Nullable Entity entity, Level level, BlockPos pos) {
-		// TODO(port): energy - moving FE between the battery and item energy containers needs Fabric energy
-		// capabilities (team.reborn.energy is not available); transfers are disabled until then.
+		if (energyStored < getCapacityAsLong()) {
+			ItemStack energyContainer = inventory.getStackInSlot(INPUT_SLOT);
+			if (!energyContainer.isEmpty()) {
+				EnergyStorage energyStorage = EnergyStorage.ITEM.find(energyContainer, ContainerItemContext.ofSingleSlot(inventory.getSlot(INPUT_SLOT)));
+				if (energyStorage != null) {
+					receiveFromStorage(energyStorage);
+				}
+			}
+		}
+
+		if (energyStored > 0) {
+			ItemStack energyContainer = inventory.getStackInSlot(OUTPUT_SLOT);
+			if (!energyContainer.isEmpty()) {
+				EnergyStorage energyStorage = EnergyStorage.ITEM.find(energyContainer, ContainerItemContext.ofSingleSlot(inventory.getSlot(OUTPUT_SLOT)));
+				if (energyStorage != null) {
+					extractToStorage(energyStorage);
+				}
+			}
+		}
+	}
+
+	private void extractToStorage(EnergyStorage energyStorage) {
+		try (Transaction tx = Transaction.openOuter()) {
+			long maxToInsert = Math.min(energyStored, getMaxInOut());
+			long inserted = energyStorage.insert(maxToInsert, tx);
+			if (inserted > 0 && extract(inserted, tx) == inserted) {
+				tx.commit();
+			}
+		}
+	}
+
+	private void receiveFromStorage(EnergyStorage energyStorage) {
+		try (Transaction tx = Transaction.openOuter()) {
+			long toReceive = Math.min(getCapacityAsLong() - energyStored, getMaxInOut());
+			long received = energyStorage.extract(toReceive, tx);
+			if (received > 0 && innerReceiveEnergy(received, tx) == received) {
+				tx.commit();
+			}
+		}
 	}
 
 	public SlottedStorage<ItemVariant> getInventory() {
@@ -152,8 +216,7 @@ public class BatteryUpgradeWrapper extends UpgradeWrapperBase<BatteryUpgradeWrap
 
 		@Override
 		public boolean isValid(int slot, ItemVariant resource) {
-			// TODO(port): energy - only energy items are valid here once item energy capabilities exist
-			return false;
+			return !resource.isBlank() && EnergyStorage.ITEM.find(resource.toStack(), ContainerItemContext.withConstant(resource.toStack())) != null;
 		}
 
 		@Override
@@ -163,6 +226,8 @@ public class BatteryUpgradeWrapper extends UpgradeWrapperBase<BatteryUpgradeWrap
 	}
 
 	private class EnergyJournal extends SnapshotParticipant<Integer> {
+		private int serializedEnergy;
+
 		@Override
 		protected Integer createSnapshot() {
 			return BatteryUpgradeWrapper.this.energyStored;
@@ -171,12 +236,14 @@ public class BatteryUpgradeWrapper extends UpgradeWrapperBase<BatteryUpgradeWrap
 		@Override
 		protected void readSnapshot(Integer snapshot) {
 			BatteryUpgradeWrapper.this.energyStored = snapshot;
+			BatteryUpgradeWrapper.this.forceUpdateBatteryRenderData();
 		}
 
 		@Override
-		protected void releaseSnapshot(Integer originalState) {
-			// Called once the transaction closes; only persist when the committed amount differs from the snapshot.
-			if (BatteryUpgradeWrapper.this.energyStored != originalState) {
+		protected void onFinalCommit() {
+			// Persist only once the outermost transaction committed and the amount really differs from the stored one.
+			if (BatteryUpgradeWrapper.this.energyStored != serializedEnergy) {
+				serializedEnergy = BatteryUpgradeWrapper.this.energyStored;
 				BatteryUpgradeWrapper.this.serializeEnergyStored();
 			}
 		}

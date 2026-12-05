@@ -1,5 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.api;
 
+import team.reborn.energy.api.EnergyStorage;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -184,13 +185,7 @@ public interface IStorageWrapper extends ITintable {
 		return Optional.empty();
 	}
 
-	// TODO(port): energy. NeoForge's EnergyHandler transfer type has no Fabric counterpart in this port (team.reborn.energy is not available).
-	// EnergyStub only keeps the energy tooltip compiling; no wrapper provides energy yet.
-	interface EnergyStub {
-		int getAmountAsInt();
-	}
-
-	default Optional<EnergyStub> getEnergyHandler() {
+	default Optional<EnergyStorage> getEnergyHandler() {
 		return Optional.empty();
 	}
 

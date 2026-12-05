@@ -18,7 +18,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.ICraftingContainer;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerBase;
@@ -127,7 +127,7 @@ public class EmiGridMenuInfo<C extends StorageContainerMenuBase<?>> implements S
 				Identifier recipeTypeId = BuiltInRegistries.RECIPE_TYPE.getKey(recipeType);
 				if (recipeTypeId != null) {
 					Slot output = getOutputSlot(container);
-					PacketDistributor.sendToServer(
+					ClientPlayNetworking.send(
 							new EmiTransferRecipePayload(
 									recipe.getId(),
 									recipeTypeId,

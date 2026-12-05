@@ -7,6 +7,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import team.reborn.energy.api.EnergyStorage;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.INameableEmptySlot;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.TranslationHelper;
@@ -79,8 +82,27 @@ public class BatteryUpgradeContainer extends UpgradeContainerBase<BatteryUpgrade
 		}
 
 		private boolean isValidEnergyItem(ItemStack stack, boolean isOutput) {
-			// TODO(port): energy - item energy capabilities are not available in Fabric yet, so no energy item is accepted
-			return false;
+			EnergyStorage energyStorage = EnergyStorage.ITEM.find(stack, ContainerItemContext.withConstant(stack));
+			if (energyStorage == null) {
+				return false;
+			}
+
+			if (isOutput) {
+				return canReceive(energyStorage);
+			}
+			return canExtract(energyStorage) && energyStorage.getAmount() > 0;
+		}
+
+		private boolean canReceive(EnergyStorage energyStorage) {
+			try (Transaction tx = Transaction.openOuter()) {
+				return energyStorage.insert(1, tx) > 0;
+			}
+		}
+
+		private boolean canExtract(EnergyStorage energyStorage) {
+			try (Transaction tx = Transaction.openOuter()) {
+				return energyStorage.extract(1, tx) > 0;
+			}
 		}
 	}
 }

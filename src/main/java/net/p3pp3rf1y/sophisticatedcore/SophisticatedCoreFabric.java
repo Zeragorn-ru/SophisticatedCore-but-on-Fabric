@@ -1,5 +1,7 @@
 package net.p3pp3rf1y.sophisticatedcore;
 
+import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
+import fuzs.forgeconfigapiport.fabric.api.v5.ModConfigEvents;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -7,6 +9,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.world.level.Level;
+import net.neoforged.fml.config.ModConfig;
 import net.p3pp3rf1y.sophisticatedcore.common.CommonEventHandler;
 import net.p3pp3rf1y.sophisticatedcore.compat.CompatRegistry;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCompat;
@@ -28,6 +31,13 @@ import net.p3pp3rf1y.sophisticatedcore.upgrades.magnet.MagnetUpgradeWrapper;
 public class SophisticatedCoreFabric implements ModInitializer {
 	@Override
 	public void onInitialize() {
+		ConfigRegistry.INSTANCE.register(SophisticatedCore.MOD_ID, ModConfig.Type.CLIENT, Config.CLIENT_SPEC);
+		ConfigRegistry.INSTANCE.register(SophisticatedCore.MOD_ID, ModConfig.Type.COMMON, Config.COMMON_SPEC);
+		ModConfigEvents.reloading(SophisticatedCore.MOD_ID).register(config -> {
+			if (config.getSpec() == Config.COMMON_SPEC) {
+				Config.COMMON.onConfigReload();
+			}
+		});
 		ModCoreDataComponents.register();
 		ModItems.register();
 		ModParticles.registerParticles();
@@ -52,7 +62,6 @@ public class SophisticatedCoreFabric implements ModInitializer {
 		CompatRegistry.setupCompats();
 
 		// TODO(port): DataGenerators.gatherData was a NeoForge GatherDataEvent listener; wire it through a Fabric DataGeneratorEntrypoint.
-		// TODO(port): Config.COMMON.onConfigReload() was driven by NeoForge ModConfigEvent.Reloading.
 
 		// Only the overworld feeds RecipeHelper on the server; NeoForge LevelEvent.Load fired for every level.
 		ServerLevelEvents.LOAD.register((server, level) -> {

@@ -67,7 +67,6 @@ public class ClientEventHandler {
 		registerPictureInPictureRenderers();
 
 		net.minecraft.client.renderer.item.properties.conditional.ConditionalItemModelProperties.ID_MAPPER.put(SophisticatedCore.getIdentifier("ender_linker_bound"), EnderLinkerBound.MAP_CODEC);
-		// TODO(port): XP fluid client rendering (IClientFluidTypeExtensions + RegisterFluidModelsEvent) via Fabric fluid render registry
 		// TODO(port): THICK_HIGHLIGHT_PIPELINE registration (was RegisterRenderPipelinesEvent)
 		// TODO(port): StorageSoundHandler.tick (was LevelTickEvent.Post) and onWorldUnload (was LevelEvent.Unload) need Fabric hooks
 		// TODO(port): RecipesReceivedEvent -> RecipeHelper.setRecipes(RecipeMap); no Fabric event for this yet

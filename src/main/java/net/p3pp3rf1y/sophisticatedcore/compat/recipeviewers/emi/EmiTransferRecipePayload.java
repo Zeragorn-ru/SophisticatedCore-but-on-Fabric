@@ -14,7 +14,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.CraftingContainerRecipeTransferHandlerServer;
@@ -48,7 +48,7 @@ public record EmiTransferRecipePayload(ResourceKey<Recipe<?>> recipeId, Identifi
 		return TYPE;
 	}
 
-	public static void handlePayload(EmiTransferRecipePayload payload, IPayloadContext context) {
+	public static void handlePayload(EmiTransferRecipePayload payload, ServerPlayNetworking.Context context) {
 		RecipeType<?> recipeType = BuiltInRegistries.RECIPE_TYPE.getValue(payload.recipeTypeId);
 		if (recipeType == null) {
 			return;

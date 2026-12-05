@@ -5,22 +5,13 @@ import dev.emi.emi.api.EmiDragDropHandler;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.Bounds;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.material.Fluid;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
-import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Position;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.IFilterSlot;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.SetGhostSlotPayload;
-import net.p3pp3rf1y.sophisticatedcore.upgrades.pump.PumpUpgradeTab;
-import net.p3pp3rf1y.sophisticatedcore.util.CapabilityHelper;
 
-import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -38,29 +29,14 @@ public class EmiStorageGhostDragDropHandler<T extends StorageScreenBase<?>> impl
 			EmiStack emiGhostStack = ingredient.getEmiStacks().getFirst();
 			if (!emiGhostStack.isEmpty()) {
 				ItemStack ghostStack = emiGhostStack.getItemStack();
-				FluidStack fluidStack = CapabilityHelper.getFromCapability(ItemAccess.forStack(ghostStack), Capabilities.Fluid.ITEM,
-						fluidHandler -> fluidHandler.size() > 0 ? fluidHandler.getResource(0).toStack(FluidType.BUCKET_VOLUME) : FluidStack.EMPTY, FluidStack.EMPTY);
-
-				if (!fluidStack.isEmpty()) {
-					screen.getUpgradeSettingsControl()
-							.getOpenTab()
-							.filter(tab -> tab instanceof PumpUpgradeTab.Advanced)
-							.map(PumpUpgradeTab.Advanced.class::cast)
-							.ifPresent(pumpUpgradeTab -> addFluidTargets(pumpUpgradeTab, fluidStack, map));
-				}
+				// TODO(port): fluid ghost targets for pump filters need Fabric FluidVariant support
 				screen.getMenu().getOpenContainer().ifPresent(c -> c.getSlots().forEach(s -> {
 					if (s instanceof IFilterSlot && s.mayPlace(ghostStack)) {
 						map.put(
 								new Bounds(screen.getLeftX() + s.x, screen.getTopY() + s.y, 18, 18),
-								(i) -> ClientPacketDistributor.sendToServer(new SetGhostSlotPayload(ghostStack, s.index)));
+								(i) -> ClientPlayNetworking.send(new SetGhostSlotPayload(ghostStack, s.index)));
 					}
 				}));
-			} else if (emiGhostStack.getKey() instanceof Fluid fluid) {
-				screen.getUpgradeSettingsControl()
-						.getOpenTab()
-						.filter(tab -> tab instanceof PumpUpgradeTab.Advanced)
-						.map(PumpUpgradeTab.Advanced.class::cast)
-						.ifPresent(pumpUpgradeTab -> addFluidTargets(pumpUpgradeTab, new FluidStack(fluid, 1), map));
 			}
 			return map;
 		};
@@ -82,18 +58,6 @@ public class EmiStorageGhostDragDropHandler<T extends StorageScreenBase<?>> impl
 	public void render(T screen, EmiIngredient dragged, GuiGraphicsExtractor draw, int mouseX, int mouseY, float delta) {
 		for (Bounds b : this.bounds.apply(screen, dragged).keySet()) {
 			draw.fill(b.x(), b.y(), b.x() + b.width(), b.y() + b.height(), 0x8822BB33);
-		}
-	}
-
-	private void addFluidTargets(PumpUpgradeTab.Advanced pumpUpgradeTab, FluidStack ghostFluid, Map<Bounds, Consumer<EmiIngredient>> map) {
-		List<Position> slotTopLeftPositions = pumpUpgradeTab.getFluidFilterControl().getSlotTopLeftPositions();
-		for (int slot = 0; slot < slotTopLeftPositions.size(); slot++) {
-			Position position = slotTopLeftPositions.get(slot);
-			int finalSlot = slot;
-			map.put(
-					new Bounds(position.x(), position.y(), 17, 17),
-					ingredient -> pumpUpgradeTab.getFluidFilterControl().setFluid(finalSlot, ghostFluid)
-			);
 		}
 	}
 }

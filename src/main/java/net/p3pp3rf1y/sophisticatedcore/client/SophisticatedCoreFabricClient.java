@@ -11,6 +11,7 @@ public class SophisticatedCoreFabricClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		ClientPayloadReceivers.registerClientReceivers();
 		ClientEventHandler.register();
+		XpFluidClient.register();
 		StorageSoundHandler.register();
 		ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> RecipeHelper.setLevel(level));
 	}

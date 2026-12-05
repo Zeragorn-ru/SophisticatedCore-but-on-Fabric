@@ -1,6 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox;
 
-import net.p3pp3rf1y.sophisticatedcore.Config.ModConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 public class JukeboxUpgradeConfig {
 	public final ModConfigSpec.IntValue numberOfSlots;
