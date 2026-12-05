@@ -11,6 +11,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.material.Fluids;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
@@ -401,11 +402,11 @@ class TankUpgradeWrapperTest {
 		wrapper.getInventory().setStackInSlot(TankUpgradeWrapper.INPUT_SLOT, new ItemStack(Items.WATER_BUCKET));
 
 		assertTrue(wrapper.getContainerHandler().processContainers());
-		assertEquals(1000, wrapper.getAmount());
+		assertEquals(FluidConstants.BUCKET, wrapper.getAmount());
 		assertTrue(wrapper.getInventory().getStackInSlot(TankUpgradeWrapper.INPUT_SLOT).isEmpty());
 		assertTrue(ItemStack.matches(new ItemStack(Items.BUCKET), wrapper.getInventory().getStackInSlot(TankUpgradeWrapper.INPUT_RESULT_SLOT)));
 		assertTrue(!wrapper.getContainerHandler().processContainers());
-		assertEquals(1000, wrapper.getAmount());
+		assertEquals(FluidConstants.BUCKET, wrapper.getAmount());
 		assertTrue(ItemStack.matches(new ItemStack(Items.BUCKET), wrapper.getInventory().getStackInSlot(TankUpgradeWrapper.INPUT_RESULT_SLOT)));
 	}
 
@@ -435,12 +436,12 @@ class TankUpgradeWrapperTest {
 		saves.clear();
 
 		assertTrue(wrapper.getContainerHandler().processContainers());
-		assertEquals(1000, wrapper.getAmount());
+		assertEquals(FluidConstants.BUCKET, wrapper.getAmount());
 		assertTrue(ItemStack.matches(new ItemStack(Items.BUCKET), wrapper.getInventory().getStackInSlot(TankUpgradeWrapper.INPUT_SLOT)));
 		assertTrue(ItemStack.matches(new ItemStack(Items.BUCKET, 64), wrapper.getInventory().getStackInSlot(TankUpgradeWrapper.INPUT_RESULT_SLOT)));
 		assertEquals(1, saves.size());
 		TankUpgradeWrapper reconstructed = createWrapper(saves.getLast());
-		assertEquals(1000, reconstructed.getAmount());
+		assertEquals(FluidConstants.BUCKET, reconstructed.getAmount());
 		assertTrue(ItemStack.matches(new ItemStack(Items.BUCKET), reconstructed.getInventory().getStackInSlot(TankUpgradeWrapper.INPUT_SLOT)));
 		assertTrue(!reconstructed.getContainerHandler().processContainers());
 	}
@@ -462,7 +463,7 @@ class TankUpgradeWrapperTest {
 
 	private static TankUpgradeWrapper createWrapper(ItemStack upgrade, List<ItemStack> saves, List<RenderData.TankRenderData> renders) {
 		TankUpgradeItem item = mock(TankUpgradeItem.class);
-		when(item.getTankCapacity(org.mockito.ArgumentMatchers.any())).thenReturn(4000L);
+		when(item.getTankCapacity(org.mockito.ArgumentMatchers.any())).thenReturn(4 * FluidConstants.BUCKET);
 		ItemStack realStack = new ItemStack(Items.STICK);
 		ItemStack tankStack = mock(ItemStack.class, delegatesTo(realStack));
 		when(tankStack.getItem()).thenReturn(item);

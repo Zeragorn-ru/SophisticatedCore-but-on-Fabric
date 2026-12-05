@@ -30,8 +30,9 @@ class ContentsFilterLogicTest {
 		SharedConstants.tryDetectVersion();
 		Bootstrap.bootStrap();
 		DataComponentMap components = DataComponentMap.builder().set(DataComponents.MAX_STACK_SIZE, 64).build();
-		for (var item : Set.of(Items.STICK, Items.STONE, Items.DIAMOND)) {
+		for (var item : Set.of(Items.AIR, Items.STICK, Items.STONE, Items.DIAMOND)) {
 			item.builtInRegistryHolder().bindComponents(components);
+			net.p3pp3rf1y.sophisticatedcore.HelperAssertions.bindEmptyTags(item.builtInRegistryHolder());
 		}
 	}
 

@@ -94,8 +94,9 @@ public class TankUpgradeWrapper extends UpgradeWrapperBase<TankUpgradeWrapper, T
 				inventory.setStackInSlot(slot, stack, tx);
 			}
 		};
-		inventory.migrateLegacyContents();
+		// lastPersisted must exist before migrating: the migration transaction commit persists through the journal
 		journal.lastPersisted = journal.createSnapshot();
+		inventory.migrateLegacyContents();
 	}
 
 	public static ResourceAmount<FluidVariant> getContents(ItemStack upgrade) {

@@ -9,7 +9,8 @@ import java.util.Optional;
 
 public class ClientLevelHelper {
 	public static Optional<RegistryAccess> getRegistryAccess() {
-		ClientLevel level = Minecraft.getInstance().level;
+		Minecraft minecraft = Minecraft.getInstance();
+		ClientLevel level = minecraft == null ? null : minecraft.level;
 
 		if (level == null) {
 			return Optional.empty();

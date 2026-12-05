@@ -46,6 +46,7 @@ class InventoryHandlerSlotOverflowTest {
 		Bootstrap.bootStrap();
 		Bootstrap.validate();
 		Items.DIAMOND.builtInRegistryHolder().bindComponents(DataComponentMap.builder().set(DataComponents.MAX_STACK_SIZE, 64).build());
+		net.p3pp3rf1y.sophisticatedcore.HelperAssertions.bindEmptyTags(Items.DIAMOND.builtInRegistryHolder());
 	}
 
 	@Test

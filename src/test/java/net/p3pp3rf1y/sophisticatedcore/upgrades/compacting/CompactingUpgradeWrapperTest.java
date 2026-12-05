@@ -40,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -59,6 +60,7 @@ class CompactingUpgradeWrapperTest {
 		DataComponentMap components = DataComponentMap.builder().set(DataComponents.MAX_STACK_SIZE, 64).build();
 		for (Item item : items) {
 			item.builtInRegistryHolder().bindComponents(components);
+			net.p3pp3rf1y.sophisticatedcore.HelperAssertions.bindEmptyTags(item.builtInRegistryHolder());
 		}
 	}
 
@@ -207,20 +209,20 @@ class CompactingUpgradeWrapperTest {
 
 		when(inventoryHandler.size()).thenReturn(slotStacks.size());
 		when(inventoryHandler.getStackInSlot(anyInt())).thenAnswer(invocation -> slotStacks.getOrDefault(invocation.getArgument(0), ItemStack.EMPTY));
-		when(inventoryHandler.extract(any(ItemVariant.class), anyInt(), any(TransactionContext.class)))
+		when(inventoryHandler.extract(any(ItemVariant.class), anyLong(), any(TransactionContext.class)))
 				.thenAnswer(invocation -> extractFromFirstMatchingSlot(slotStacks, invocation.getArgument(0), invocation.getArgument(1)));
-		when(inventoryHandler.extract(anyInt(), any(ItemVariant.class), anyInt(), any(TransactionContext.class)))
+		when(inventoryHandler.extract(anyInt(), any(ItemVariant.class), anyLong(), any(TransactionContext.class)))
 				.thenAnswer(invocation -> extractFromSlot(slotStacks, invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2)));
-		when(inventoryHandler.insert(any(ItemVariant.class), anyInt(), any(TransactionContext.class))).thenAnswer(invocation -> {
+		when(inventoryHandler.insert(any(ItemVariant.class), anyLong(), any(TransactionContext.class))).thenAnswer(invocation -> {
 			ItemVariant resource = invocation.getArgument(0);
-			int amount = invocation.getArgument(1);
+			long amount = invocation.getArgument(1);
 			Integer slot = insertSlots.get(resource.getItem());
 			if (slot == null) {
-				return 0;
+				return 0L;
 			}
 
 			ItemStack slotStack = slotStacks.getOrDefault(slot, ItemStack.EMPTY);
-			slotStacks.put(slot, slotStack.isEmpty() ? resource.toStack(amount) : slotStack.copyWithCount(slotStack.getCount() + amount));
+			slotStacks.put(slot, slotStack.isEmpty() ? resource.toStack((int) amount) : slotStack.copyWithCount(slotStack.getCount() + (int) amount));
 			insertions.computeIfAbsent(resource.getItem(), item -> new AtomicInteger()).incrementAndGet();
 			int currentDepth = insertDepth.incrementAndGet();
 			maxInsertDepth.updateAndGet(depth -> Math.max(depth, currentDepth));
@@ -228,35 +230,35 @@ class CompactingUpgradeWrapperTest {
 			insertDepth.decrementAndGet();
 			return amount;
 		});
-		when(inventoryHandler.insert(anyInt(), any(ItemVariant.class), anyInt(), any(TransactionContext.class))).thenAnswer(invocation -> {
+		when(inventoryHandler.insert(anyInt(), any(ItemVariant.class), anyLong(), any(TransactionContext.class))).thenAnswer(invocation -> {
 			int slot = invocation.getArgument(0);
 			ItemVariant resource = invocation.getArgument(1);
-			int amount = invocation.getArgument(2);
+			long amount = invocation.getArgument(2);
 			ItemStack slotStack = slotStacks.getOrDefault(slot, ItemStack.EMPTY);
-			slotStacks.put(slot, slotStack.isEmpty() ? resource.toStack(amount) : slotStack.copyWithCount(slotStack.getCount() + amount));
+			slotStacks.put(slot, slotStack.isEmpty() ? resource.toStack((int) amount) : slotStack.copyWithCount(slotStack.getCount() + (int) amount));
 			return amount;
 		});
 
 		return new ReentrantCompactingInventory(inventoryHandler, slotStacks, insertions, maxInsertDepth);
 	}
 
-	private static int extractFromFirstMatchingSlot(Map<Integer, ItemStack> slotStacks, ItemVariant resource, int amount) {
+	private static long extractFromFirstMatchingSlot(Map<Integer, ItemStack> slotStacks, ItemVariant resource, long amount) {
 		for (Integer slot : slotStacks.keySet()) {
-			int extracted = extractFromSlot(slotStacks, slot, resource, amount);
+			long extracted = extractFromSlot(slotStacks, slot, resource, amount);
 			if (extracted > 0) {
 				return extracted;
 			}
 		}
-		return 0;
+		return 0L;
 	}
 
-	private static int extractFromSlot(Map<Integer, ItemStack> slotStacks, int slot, ItemVariant resource, int amount) {
+	private static long extractFromSlot(Map<Integer, ItemStack> slotStacks, int slot, ItemVariant resource, long amount) {
 		ItemStack slotStack = slotStacks.getOrDefault(slot, ItemStack.EMPTY);
 		if (slotStack.isEmpty() || slotStack.getItem() != resource.getItem()) {
-			return 0;
+			return 0L;
 		}
 
-		int count = Math.min(amount, slotStack.getCount());
+		int count = (int) Math.min(amount, slotStack.getCount());
 		slotStack.shrink(count);
 		if (slotStack.isEmpty()) {
 			slotStacks.put(slot, ItemStack.EMPTY);

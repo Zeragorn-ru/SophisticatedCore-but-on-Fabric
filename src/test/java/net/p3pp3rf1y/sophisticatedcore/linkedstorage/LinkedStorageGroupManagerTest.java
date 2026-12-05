@@ -216,7 +216,7 @@ class LinkedStorageGroupManagerTest {
 		Path legacyDataFile = dataPath.resolve("sophisticatedcore/sophisticatedcore_linked_storage_groups.dat");
 		Files.createDirectories(legacyDataFile.getParent());
 		NbtIo.writeCompressed(legacySavedDataFile(groupId, factoryId), legacyDataFile);
-		SavedDataStorage storage = new SavedDataStorage(dataPath, Mockito.mock(com.mojang.datafixers.DataFixer.class), RegistryAccess.EMPTY);
+		SavedDataStorage storage = new SavedDataStorage(dataPath, Mockito.mock(com.mojang.datafixers.DataFixer.class, invocation -> "update".equals(invocation.getMethod().getName()) ? invocation.getArgument(1) : null), RegistryAccess.EMPTY);
 
 		LinkedStorageGroupsSavedData migrated = LinkedStorageGroupsSavedData.get(levelFor(storage));
 

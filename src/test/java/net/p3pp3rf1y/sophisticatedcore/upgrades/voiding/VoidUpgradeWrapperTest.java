@@ -57,6 +57,7 @@ class VoidUpgradeWrapperTest {
 		DataComponentMap components = DataComponentMap.builder().set(DataComponents.MAX_STACK_SIZE, 64).build();
 		for (Item item : items) {
 			item.builtInRegistryHolder().bindComponents(components);
+			net.p3pp3rf1y.sophisticatedcore.HelperAssertions.bindEmptyTags(item.builtInRegistryHolder());
 		}
 	}
 
@@ -179,7 +180,7 @@ class VoidUpgradeWrapperTest {
 		Map<Object, Object> components = new HashMap<>();
 		when(upgrade.getItem()).thenReturn(upgradeItem);
 		when(upgrade.getOrDefault(anyDataComponentSupplier(), any())).thenAnswer(invocation -> {
-			Supplier<?> component = invocation.getArgument(0);
+			Object component = invocation.getArgument(0);
 			if (component == ModCoreDataComponents.SHOULD_WORK_IN_GUI.get()) {
 				return true;
 			}
