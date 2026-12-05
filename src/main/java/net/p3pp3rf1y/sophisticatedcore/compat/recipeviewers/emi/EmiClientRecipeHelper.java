@@ -35,6 +35,8 @@ public final class EmiClientRecipeHelper {
 				}
 			}
 		}
-		return new EmiCraftingRecipe(inputs, EmiStack.of(ClientRecipeHelper.getResultItem(recipe)), id, false);
+		// EMI expects synthetic recipe ids to start the path with a slash
+		Identifier syntheticId = id.withPath(path -> path.startsWith("/") ? path : "/" + path);
+		return new EmiCraftingRecipe(inputs, EmiStack.of(ClientRecipeHelper.getResultItem(recipe)), syntheticId, false);
 	}
 }

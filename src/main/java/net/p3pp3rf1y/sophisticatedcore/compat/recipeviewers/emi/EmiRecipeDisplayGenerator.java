@@ -5,9 +5,9 @@ import dev.emi.emi.api.recipe.EmiCraftingRecipe;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.recipe.EmiSmithingRecipe;
-import net.minecraft.core.HolderSet;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.ClientRecipeHelper;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.IRecipeDisplayBuilder;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.IRecipeDisplayGenerator;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.ShapedRecipeDisplayBuilder;
@@ -35,9 +35,9 @@ public class EmiRecipeDisplayGenerator implements IRecipeDisplayGenerator<EmiCra
 	@Override
 	public IRecipeDisplayBuilder smithing(Optional<Ingredient> template, Ingredient base, Optional<Ingredient> addition, ItemStack result) {
 		return id -> registry.addRecipe(new EmiSmithingRecipe(
-				EmiIngredient.of(template.orElse(Ingredient.of(HolderSet.empty()))),
+				EmiIngredient.of(template.orElse(ClientRecipeHelper.emptyDisplayIngredient())),
 				EmiIngredient.of(base),
-				EmiIngredient.of(addition.orElse(Ingredient.of(HolderSet.empty()))),
+				EmiIngredient.of(addition.orElse(ClientRecipeHelper.emptyDisplayIngredient())),
 				EmiStack.of(result),
 				id.identifier())
 		);
