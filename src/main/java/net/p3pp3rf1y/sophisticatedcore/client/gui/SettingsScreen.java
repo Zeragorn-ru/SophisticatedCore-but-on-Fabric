@@ -56,7 +56,8 @@ public abstract class SettingsScreen extends AbstractContainerScreen<SettingsCon
 	}
 
 	private void updateDimensionsAndSlotPositions(int height) {
-		int displayableNumberOfRows = Math.min((height - HEIGHT_WITHOUT_STORAGE_SLOTS) / 18, getMenu().getNumberOfRows());
+		int displayableNumberOfRows = Math.min(StorageScreenBase.MAX_DISPLAY_ROWS,
+				Math.min((height - HEIGHT_WITHOUT_STORAGE_SLOTS) / 18, getMenu().getNumberOfRows()));
 		int newImageHeight = HEIGHT_WITHOUT_STORAGE_SLOTS + getStorageInventoryHeight(displayableNumberOfRows);
 		int baseSlots = getMenu().getNumberOfStorageInventorySlots() + getMenu().getColumnsTaken() * getMenu().getNumberOfRows();
 		storageBackgroundProperties = InventoryLayout.getBaseColumns(baseSlots) == StorageBackgroundProperties.REGULAR_9_SLOT.getSlotsOnLine()

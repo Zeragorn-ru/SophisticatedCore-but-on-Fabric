@@ -84,7 +84,7 @@ public class InventoryScrollPanel extends AbstractScrollArea {
 	 */
 	public int[] getViewWindow() {
 		int visibleSlots = getVisibleRows() * slotsInARow;
-		int first = firstSlotIndex + (int) (scrollAmount() / ROW_HEIGHT) * slotsInARow;
+		int first = firstSlotIndex + getPage() * visibleSlots;
 		return new int[] {Math.max(firstSlotIndex, first - visibleSlots), Math.min(firstSlotIndex + numberOfSlots, first + 2 * visibleSlots)};
 	}
 
@@ -168,17 +168,13 @@ public class InventoryScrollPanel extends AbstractScrollArea {
 			return false;
 		}
 
-		if (Minecraft.getInstance().hasShiftDown()) {
-			double delta = scrollY != 0 ? scrollY : scrollX;
-			if (delta != 0) {
-				setPage(getPage() - (int) Math.signum(delta) * PAGES_PER_SHIFT_SCROLL);
-				return true;
-			}
+		double delta = scrollY != 0 ? scrollY : scrollX;
+		if (delta == 0) {
+			return false;
 		}
-
-		boolean ret = super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-		updateSlotsPosition();
-		return ret;
+		int pages = Minecraft.getInstance().hasShiftDown() ? PAGES_PER_SHIFT_SCROLL : 1;
+		setPage(getPage() - (int) Math.signum(delta) * pages);
+		return true;
 	}
 
 	@Override
