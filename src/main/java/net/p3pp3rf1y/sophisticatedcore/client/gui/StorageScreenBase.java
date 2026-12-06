@@ -82,6 +82,8 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 	private static final int DISABLED_FILTER_SLOT_COLOR = 0x80_000000;
 	private static final int ERROR_TEXT_COLOR = DyeColor.RED.getTextureDiffuseColor();
 	public static final int HEIGHT_WITHOUT_STORAGE_SLOTS = 114;
+	/** A page is always 9x9 slots; screens taller than that use pagination instead of growing the GUI. */
+	public static final int MAX_DISPLAY_ROWS = 9;
 
 	private UpgradeSettingsTabControl settingsTabControl;
 	private final int numberOfUpgradeSlots;
@@ -153,7 +155,7 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 	}
 
 	private void updateDimensionsAndSlotPositions(int height) {
-		int displayableNumberOfRows = Math.min((height - HEIGHT_WITHOUT_STORAGE_SLOTS) / 18, getMenu().getNumberOfRows());
+		int displayableNumberOfRows = Math.min(MAX_DISPLAY_ROWS, Math.min((height - HEIGHT_WITHOUT_STORAGE_SLOTS) / 18, getMenu().getNumberOfRows()));
 		int newImageHeight = HEIGHT_WITHOUT_STORAGE_SLOTS + getStorageInventoryHeight(displayableNumberOfRows);
 		int baseSlots = getMenu().getNumberOfStorageInventorySlots() + getMenu().getColumnsTaken() * getMenu().getNumberOfRows();
 		storageBackgroundProperties = InventoryLayout.getBaseColumns(baseSlots) == StorageBackgroundProperties.REGULAR_9_SLOT.getSlotsOnLine()
@@ -428,7 +430,7 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 	}
 
 	private Component getPageLabel() {
-		return Component.translatable("gui.sophisticatedcore.page", inventoryScrollPanel.getPage() + 1, inventoryScrollPanel.getPageCount());
+		return Component.literal((inventoryScrollPanel.getPage() + 1) + "/" + inventoryScrollPanel.getPageCount());
 	}
 
 	/**

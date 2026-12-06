@@ -13,6 +13,7 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.HashedStack;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -255,6 +256,8 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 	private static final int INITIAL_WINDOW_SLOTS = 180;
 	/** Test-only: overrides the windowedSyncThreshold config value when not null. */
 	public static Integer windowedSyncThresholdOverride = null;
+	/** Test-only: forces windowed sync on integrated servers so the server-side path stays testable. */
+	public static Boolean windowedSyncSinglePlayerOverride = null;
 	private SlotWindow viewWindow = null;
 	private SlotWindow searchWindow = SlotWindow.EMPTY;
 	private SlotWindow effectiveWindow = null;
@@ -280,7 +283,16 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 
 	/** Server side: true when this (big) storage only synchronizes the slots inside the client's window. */
 	public boolean isWindowedSync() {
-		return player instanceof ServerPlayer && getNumberOfStorageInventorySlots() > getWindowedSyncThreshold();
+		if (!(player instanceof ServerPlayer serverPlayer)) {
+			return false;
+		}
+		// In singleplayer the client and the integrated server share one JVM and the same storage wrapper cache.
+		// Windowed sync there only creates avoidable state divergence, so keep full synchronization.
+		MinecraftServer server = serverPlayer.level().getServer();
+		if (server != null && !server.isDedicatedServer() && !Boolean.TRUE.equals(windowedSyncSinglePlayerOverride)) {
+			return false;
+		}
+		return getNumberOfStorageInventorySlots() > getWindowedSyncThreshold();
 	}
 
 	/** Client side: the server announced windowed mode, so the screen must announce its view window. */
