@@ -1169,6 +1169,12 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 		handleInventoryMouseClick(slotNumber, mouseButton, type);
 	}
 
+	static boolean isSyncedToServer(StorageContainerMenuBase<?> menu, int slotIndex) {
+		return slotIndex >= menu.getNumberOfStorageInventorySlots()
+				|| !menu.isClientWindowed()
+				|| menu.getSyncWindow().contains(slotIndex);
+	}
+
 	private void handleInventoryMouseClick(int slotNumber, int mouseButton, ContainerInput type) {
 		StorageContainerMenuBase<?> menu = getMenu();
 		List<ItemStack> inventoryItems = new ArrayList<>(menu.slots.size());
@@ -1186,7 +1192,9 @@ public abstract class StorageScreenBase<S extends StorageContainerMenuBase<?>> e
 		for (int slotIndex = 0; slotIndex < inventorySlotsToCheck; slotIndex++) {
 			ItemStack itemstack = inventoryItems.get(slotIndex);
 			ItemStack slotStack = menu.getSlot(slotIndex).getItem();
-			if (!ItemStack.matches(itemstack, slotStack)) {
+			// In windowed sync the server only knows the slots inside the client's view window. Claiming changes for
+			// slots outside it makes the server reject the whole click, including moves of player inventory items.
+			if (!ItemStack.matches(itemstack, slotStack) && isSyncedToServer(menu, slotIndex)) {
 				changedSlotStacks.put(slotIndex, HashedStack.create(slotStack, minecraft.getConnection().decoratedHashOpsGenenerator()));
 			}
 		}

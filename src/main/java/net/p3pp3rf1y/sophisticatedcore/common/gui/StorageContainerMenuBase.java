@@ -557,7 +557,9 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 		String slotInfo = describeSlot(slotId);
 		String carriedBefore = getCarried().toString();
 		DebugLog.log("click", () -> side + " window=" + containerId + " slot=" + slotId + " (" + slotInfo + ") button=" + dragType + " type=" + clickType
-				+ " carried=" + carriedBefore + " storageUuid=" + storageWrapper.getContentsUuid());
+				+ " carried=" + carriedBefore + " storageUuid=" + storageWrapper.getContentsUuid()
+				+ " invSlots=" + getInventorySlotsSize() + " firstUpgrade=" + getFirstUpgradeSlot()
+				+ " upgradeSlots=" + getNumberOfUpgradeSlots() + " isUpgrade=" + isUpgradeSlot(slotId));
 		clickedImpl(slotId, dragType, clickType, player);
 		DebugLog.log("click", () -> side + " window=" + containerId + " after: slot=" + describeSlot(slotId) + " carried=" + getCarried());
 		DebugLog.log("snapshot", () -> side + " window=" + containerId + " " + snapshot());
@@ -1349,7 +1351,7 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 				inventorySlotStackChanged = true;
 			}
 		} else {
-			int upgradeSlotIndex = slotIndex - inventorySlotsBeforeClickHandled;
+			int upgradeSlotIndex = slotIndex - getInventorySlotsSize();
 			if (upgradeSlotIndex < 0 || upgradeSlotIndex >= remoteUpgradeSlots.size()) {
 				return;
 			}
