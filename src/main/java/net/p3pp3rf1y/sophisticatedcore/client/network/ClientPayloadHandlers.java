@@ -83,6 +83,8 @@ public final class ClientPayloadHandlers {
 	}
 
 	static void onSyncWindowedMode(net.p3pp3rf1y.sophisticatedcore.network.SyncWindowedModePayload payload, ClientPlayNetworking.Context context) {
+		// The server sends this with the initial state, before the client has created the menu for this window.
+		StorageContainerMenuBase.receiveClientWindowedMode(payload.windowId(), payload.windowed());
 		if (context.player().containerMenu instanceof StorageContainerMenuBase<?> menu && menu.containerId == payload.windowId()) {
 			menu.setClientWindowed(payload.windowed());
 		}

@@ -87,12 +87,10 @@ dependencies {
     compileOnly "com.google.code.findbugs:jsr305:3.0.2"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-    // Team Reborn Energy (EnergyStorage API, replaces NeoForge energy transfer); needed at runtime
+    // Team Reborn Energy (EnergyStorage API, replaces NeoForge energy transfer); required as a separate mod at runtime
     api "teamreborn:energy:5.0.0"
-    include "teamreborn:energy:5.0.0"
-    // NeoForge ModConfigSpec / ModConfig on Fabric
+    // NeoForge ModConfigSpec / ModConfig on Fabric; required as a separate mod at runtime
     api("maven.modrinth:forge-config-api-port:${project.forge_config_api_port_version}") { transitive = false }
-    include("maven.modrinth:forge-config-api-port:${project.forge_config_api_port_version}") { transitive = false }
 
     // JEI (transitive deps skipped: its config lib is not on public mavens)
     compileOnly("mezz.jei:jei-26.2-common-api:${jei_version}") { transitive = false }

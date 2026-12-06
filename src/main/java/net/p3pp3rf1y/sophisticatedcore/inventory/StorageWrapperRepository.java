@@ -18,9 +18,16 @@ import java.util.function.Function;
 
 public class StorageWrapperRepository {
 
-	private static final Map<ThreadGroup, Cache<ItemStack, IStorageWrapper>> stackStorageWrappers = new MapMaker().weakKeys().makeMap();
-	private static final Map<ThreadGroup, Cache<UUID, IStorageWrapper>> uuidStorageWrappers = new MapMaker().weakKeys().makeMap();
-	private static final Map<ThreadGroup, Cache<UUID, Set<IStorageWrapper>>> storageWrappersByUuid = new MapMaker().weakKeys().makeMap();
+	/** The client render thread shares its ThreadGroup with the integrated server in singleplayer, so it needs its own cache key. */
+	private static final Object CLIENT_RENDER_CACHE_KEY = new Object();
+
+	private static Object currentCacheKey() {
+		return "Render thread".equals(Thread.currentThread().getName()) ? CLIENT_RENDER_CACHE_KEY : Thread.currentThread().getThreadGroup();
+	}
+
+	private static final Map<Object, Cache<ItemStack, IStorageWrapper>> stackStorageWrappers = new MapMaker().weakKeys().makeMap();
+	private static final Map<Object, Cache<UUID, IStorageWrapper>> uuidStorageWrappers = new MapMaker().weakKeys().makeMap();
+	private static final Map<Object, Cache<UUID, Set<IStorageWrapper>>> storageWrappersByUuid = new MapMaker().weakKeys().makeMap();
 	private static final AtomicLong wrapperCacheChangeCounter = new AtomicLong();
 
 	public static <T extends IStorageWrapper> Optional<T> getExistingStorageWrapper(ItemStack stack, Class<T> wrapperClass) {
@@ -144,16 +151,16 @@ public class StorageWrapperRepository {
 	}
 
 	private static Cache<ItemStack, IStorageWrapper> getStackStorageWrappers() {
-		return stackStorageWrappers.computeIfAbsent(Thread.currentThread().getThreadGroup(),
-				threadGroup -> CacheBuilder.newBuilder().expireAfterAccess(10L, TimeUnit.MINUTES).build());
+		return stackStorageWrappers.computeIfAbsent(currentCacheKey(),
+				key -> CacheBuilder.newBuilder().expireAfterAccess(10L, TimeUnit.MINUTES).build());
 	}
 
 	private static Cache<UUID, IStorageWrapper> getUuidStorageWrappers() {
-		return uuidStorageWrappers.computeIfAbsent(Thread.currentThread().getThreadGroup(), threadGroup -> CacheBuilder.newBuilder().weakValues().build());
+		return uuidStorageWrappers.computeIfAbsent(currentCacheKey(), key -> CacheBuilder.newBuilder().weakValues().build());
 	}
 
 	private static Cache<UUID, Set<IStorageWrapper>> getStorageWrappersByUuid() {
-		return storageWrappersByUuid.computeIfAbsent(Thread.currentThread().getThreadGroup(),
-				threadGroup -> CacheBuilder.newBuilder().expireAfterAccess(10L, TimeUnit.MINUTES).build());
+		return storageWrappersByUuid.computeIfAbsent(currentCacheKey(),
+				key -> CacheBuilder.newBuilder().expireAfterAccess(10L, TimeUnit.MINUTES).build());
 	}
 }
