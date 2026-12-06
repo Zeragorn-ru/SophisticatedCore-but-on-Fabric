@@ -73,6 +73,34 @@ class StorageWrapperRepositoryTest {
 	}
 
 	@Test
+	void clientRenderThreadUsesItsOwnWrapperCacheEvenInSameThreadGroup() throws Throwable {
+		ItemStack stack = ItemStack.EMPTY;
+		IStorageWrapper mainWrapper = mock(IStorageWrapper.class);
+		AtomicReference<IStorageWrapper> firstRenderLookup = new AtomicReference<>();
+		AtomicReference<IStorageWrapper> secondRenderLookup = new AtomicReference<>();
+
+		IStorageWrapper mainLookup = StorageWrapperRepository.getStorageWrapper(stack, IStorageWrapper.class, ignored -> mainWrapper);
+		ThreadGroup sameGroup = new ThreadGroup("main");
+		AtomicReference<Throwable> thrown = new AtomicReference<>();
+		Thread renderThread = new Thread(sameGroup, () -> {
+			try {
+				firstRenderLookup.set(StorageWrapperRepository.getStorageWrapper(stack, IStorageWrapper.class, ignored -> mock(IStorageWrapper.class)));
+				secondRenderLookup.set(StorageWrapperRepository.getStorageWrapper(stack, IStorageWrapper.class, ignored -> mock(IStorageWrapper.class)));
+			} catch (Throwable e) {
+				thrown.set(e);
+			}
+		}, "Render thread");
+		renderThread.start();
+		renderThread.join();
+		if (thrown.get() != null) {
+			throw thrown.get();
+		}
+
+		assertNotSame(mainLookup, firstRenderLookup.get());
+		assertSame(firstRenderLookup.get(), secondRenderLookup.get());
+	}
+
+	@Test
 	void getStorageWrapperPromotesStackWrapperAndReusesItForOtherStacks() {
 		UUID storageUuid = UUID.randomUUID();
 		ItemStack originalStack = mock(ItemStack.class);

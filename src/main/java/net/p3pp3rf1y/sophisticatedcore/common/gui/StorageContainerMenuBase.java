@@ -2,6 +2,8 @@ package net.p3pp3rf1y.sophisticatedcore.common.gui;
 
 import com.google.common.base.Suppliers;
 import com.google.common.collect.Lists;
+import it.unimi.dsi.fastutil.ints.Int2BooleanMap;
+import it.unimi.dsi.fastutil.ints.Int2BooleanOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntComparators;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
@@ -129,6 +131,9 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 		}
 
 		inventorySlotsBeforeClickHandled = getInventorySlotsSize();
+		if (player.level().isClientSide()) {
+			setClientWindowed(pendingClientWindowedModes.remove(containerId));
+		}
 	}
 
 	public abstract Optional<BlockPos> getBlockPosition();
@@ -253,6 +258,13 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 	private SlotWindow viewWindow = null;
 	private SlotWindow searchWindow = SlotWindow.EMPTY;
 	private SlotWindow effectiveWindow = null;
+	/** The windowed-mode announcement is sent with the initial state, before the client menu exists. */
+	private static final Int2BooleanMap pendingClientWindowedModes = new Int2BooleanOpenHashMap();
+
+	public static void receiveClientWindowedMode(int windowId, boolean windowed) {
+		pendingClientWindowedModes.put(windowId, windowed);
+	}
+
 	private boolean clientWindowed = false;
 
 	public static int getWindowedSyncThreshold() {
