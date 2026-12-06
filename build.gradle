@@ -4,7 +4,9 @@ plugins {
     id 'net.fabricmc.fabric-loom' version '1.20.0-alpha.36'
 }
 
-version = "${project.minecraft_version}-${project.mod_version}"
+// -PdebugBuild=true builds the "-debug" jar: verbose logging on by default (marker file <mod_id>.debug), mod version gets +debug
+boolean isDebugBuild = project.hasProperty("debugBuild")
+version = "${project.minecraft_version}-${project.mod_version}" + (isDebugBuild ? "-debug" : "")
 group = mod_group_id
 
 base {
@@ -118,13 +120,16 @@ test {
 
 processResources {
     def props = [
-            mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
+            mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version + (isDebugBuild ? "+debug" : ""),
             mod_issue_tracker_url: mod_issue_tracker_url, mod_logo_file: mod_logo_file, mod_credits: mod_credits,
             mod_authors: mod_authors, mod_description: mod_description, mod_display_url: mod_display_url,
             minecraft_version: minecraft_version, loader_version: loader_version
     ]
     inputs.properties props
     filesMatching('fabric.mod.json') { expand props }
+    if (isDebugBuild) {
+        doLast { new File(destinationDir, mod_id + '.debug').text = 'verbose debug build\n' }
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {

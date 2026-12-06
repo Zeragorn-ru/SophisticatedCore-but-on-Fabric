@@ -29,12 +29,18 @@ public class StorageInventorySlot extends SlotSuppliedHandler {
 
 	@Override
 	public boolean mayPlace(ItemStack stack) {
-		return storageWrapper.getInventoryHandler().isItemValid(slotIndex, stack, player);
+		boolean result = storageWrapper.getInventoryHandler().isItemValid(slotIndex, stack, player);
+		net.p3pp3rf1y.sophisticatedcore.util.DebugLog.log("slot", () -> (player.level().isClientSide() ? "CLIENT" : "SERVER") + " mayPlace storage slot " + slotIndex + " "
+				+ stack + " -> " + result);
+		return result;
 	}
 
 	@Override
 	public boolean mayPickup(Player player) {
-		return storageWrapper.getInventoryHandler().isSlotAccessible(slotIndex);
+		boolean result = storageWrapper.getInventoryHandler().isSlotAccessible(slotIndex);
+		net.p3pp3rf1y.sophisticatedcore.util.DebugLog.log("slot", () -> (player.level().isClientSide() ? "CLIENT" : "SERVER") + " mayPickup storage slot " + slotIndex + " "
+				+ getItem() + " -> " + result);
+		return result;
 	}
 
 	private static void processSlotChangeResponse(int slot, InventoryHandler handler, IStorageWrapper storageWrapper) {

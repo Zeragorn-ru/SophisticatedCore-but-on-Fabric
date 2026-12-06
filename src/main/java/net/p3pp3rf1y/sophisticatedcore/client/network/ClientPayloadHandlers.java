@@ -65,6 +65,7 @@ public final class ClientPayloadHandlers {
 				|| player.containerMenu.containerId != payload.windowId()) {
 			return;
 		}
+		net.p3pp3rf1y.sophisticatedcore.util.DebugLog.log("sync", () -> "CLIENT received window=" + payload.windowId() + " slot=" + payload.slotNumber() + " stack=" + payload.stack());
 		player.containerMenu.setItem(payload.slotNumber(), payload.stateId(), payload.stack());
 	}
 

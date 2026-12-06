@@ -48,12 +48,15 @@ public class HighStackCountSynchronizer implements ContainerSynchronizer {
 
 	@Override
 	public void sendInitialData(AbstractContainerMenu containerMenu, List<ItemStack> stacks, ItemStack carriedStack, int[] dataSlots) {
+		net.p3pp3rf1y.sophisticatedcore.util.DebugLog.log("sync", () -> "SERVER->client full state window=" + containerMenu.containerId + " stacks=" + stacks.size()
+				+ " nonEmpty=" + stacks.stream().filter(st -> !st.isEmpty()).count() + " carried=" + carriedStack);
 		send(player,
 				new SyncContainerStacksPayload(containerMenu.containerId, containerMenu.incrementStateId(), stacks, carriedStack));
 	}
 
 	@Override
 	public void sendSlotChange(AbstractContainerMenu containerMenu, int slotInd, ItemStack stack) {
+		net.p3pp3rf1y.sophisticatedcore.util.DebugLog.log("sync", () -> "SERVER->client window=" + containerMenu.containerId + " slot=" + slotInd + " stack=" + stack);
 		send(player, new SyncSlotStackPayload(containerMenu.containerId, containerMenu.incrementStateId(), slotInd, stack));
 	}
 

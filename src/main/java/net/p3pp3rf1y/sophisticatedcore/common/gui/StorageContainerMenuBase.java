@@ -29,6 +29,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
+import net.p3pp3rf1y.sophisticatedcore.util.DebugLog;
 import net.p3pp3rf1y.sophisticatedcore.api.InventoryLayout;
 import net.p3pp3rf1y.sophisticatedcore.api.InventoryLayoutFitResult;
 import net.p3pp3rf1y.sophisticatedcore.api.InventoryLayoutFitter;
@@ -536,6 +537,53 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 
 	@Override
 	public void clicked(int slotId, int dragType, ContainerInput clickType, Player player) {
+		if (!DebugLog.enabled()) {
+			clickedImpl(slotId, dragType, clickType, player);
+			return;
+		}
+		String side = player.level().isClientSide() ? "CLIENT" : "SERVER";
+		String slotInfo = describeSlot(slotId);
+		String carriedBefore = getCarried().toString();
+		DebugLog.log("click", () -> side + " window=" + containerId + " slot=" + slotId + " (" + slotInfo + ") button=" + dragType + " type=" + clickType
+				+ " carried=" + carriedBefore + " storageUuid=" + storageWrapper.getContentsUuid());
+		clickedImpl(slotId, dragType, clickType, player);
+		DebugLog.log("click", () -> side + " window=" + containerId + " after: slot=" + describeSlot(slotId) + " carried=" + getCarried());
+		DebugLog.log("snapshot", () -> side + " window=" + containerId + " " + snapshot());
+	}
+
+	/** every non-empty slot of the menu (storage, player inventory, upgrades) plus the cursor, for comparing client and server views */
+	private String snapshot() {
+		StringBuilder sb = new StringBuilder("slots[");
+		for (int i = 0; i < slots.size(); i++) {
+			ItemStack stack = slots.get(i).getItem();
+			if (!stack.isEmpty()) {
+				sb.append(i).append('=').append(stack).append("; ");
+			}
+		}
+		sb.append("] upgrades[");
+		for (int i = 0; i < upgradeSlots.size(); i++) {
+			ItemStack stack = upgradeSlots.get(i).getItem();
+			if (!stack.isEmpty()) {
+				sb.append(i).append('=').append(stack).append("; ");
+			}
+		}
+		return sb.append("] carried=").append(getCarried()).append(" stateId=").append(getStateId()).toString();
+	}
+
+	private String describeSlot(int slotId) {
+		if (slotId < 0) {
+			return "outside";
+		}
+		try {
+			Slot slot = getSlot(slotId);
+			String kind = slot instanceof StorageContainerMenuBase<?>.StorageUpgradeSlot ? "upgrade" : slot instanceof StorageInventorySlot ? "storage" : "other";
+			return kind + " " + slot.getItem();
+		} catch (RuntimeException e) {
+			return "invalid slot " + e.getClass().getSimpleName();
+		}
+	}
+
+	private void clickedImpl(int slotId, int dragType, ContainerInput clickType, Player player) {
 		inventorySlotsBeforeClickHandled = getInventorySlotsSize();
 		boolean handled = false;
 		if (isUpgradeSettingsSlot(slotId) && getSlot(slotId) instanceof IFilterSlot && getSlot(slotId).mayPlace(getCarried())) {
@@ -914,6 +962,8 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 
 	@Override
 	public ItemStack quickMoveStack(Player player, int index) {
+		DebugLog.log("quickMove", () -> (player.level().isClientSide() ? "CLIENT" : "SERVER") + " window=" + containerId + " slot=" + index + " stack="
+				+ (index >= 0 && index < getTotalSlotsNumber() ? getSlot(index).getItem() : "invalid"));
 		if (index < 0 || index >= getTotalSlotsNumber()) {
 			return ItemStack.EMPTY;
 		}
@@ -1275,6 +1325,8 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 
 	@Override
 	public void setRemoteSlotUnsafe(int slotIndex, HashedStack hashedStack) {
+		DebugLog.log("remote", () -> "SERVER got client claim for slot " + slotIndex + ": " + hashedStack + " (server has "
+				+ (slotIndex < getInventorySlotsSize() ? getSlot(slotIndex).getItem() : "upgrade/other") + ")");
 		if (slotIndex < getInventorySlotsSize()) {
 			if (slotIndex >= remoteSlots.size()) {
 				return;
@@ -1627,6 +1679,8 @@ public abstract class StorageContainerMenuBase<S extends IStorageWrapper> extend
 
 	@Override
 	public void removed(Player player) {
+		DebugLog.log("menu", () -> (player.level().isClientSide() ? "CLIENT" : "SERVER") + " window=" + containerId + " closed, storageUuid=" + storageWrapper.getContentsUuid()
+				+ " upgrades=" + upgradeSlots.stream().map(sl -> sl.getItem().toString()).toList());
 		for (Slot slot : upgradeSlots) {
 			if (!(slot instanceof StorageContainerMenuBase<?>.StorageUpgradeSlot) && isInventorySlotInUpgradeTab(player, slot)
 					&& shouldSlotItemBeDroppedFromStorage(slot)) {
