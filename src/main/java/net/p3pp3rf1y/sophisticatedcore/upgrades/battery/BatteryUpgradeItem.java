@@ -62,7 +62,9 @@ public class BatteryUpgradeItem extends UpgradeItemBase<BatteryUpgradeWrapper> {
 				/ (upgradeInSlot instanceof StackUpgradeItem stackUpgrade ? stackUpgrade.getStackSizeMultiplier() : 1));
 		double multiplierRequired = (double) BatteryUpgradeWrapper.getEnergyStored(upgradeStack) / maxEnergyAfter;
 		if (multiplierRequired > 1) {
-			DecimalFormat multiplierFormat = new DecimalFormat("0.#");
+			// Locale.ROOT so the formatted multiplier is deterministic ("1.1") regardless of the runtime locale
+			DecimalFormat multiplierFormat = (DecimalFormat) DecimalFormat.getNumberInstance(java.util.Locale.ROOT);
+			multiplierFormat.applyPattern("0.#");
 			String formattedMultiplierRequired = multiplierFormat.format(Math.ceil(10 * multiplierRequired) / 10);
 			return UpgradeSlotChangeResult.fail(TranslationHelper.INSTANCE.translError("add.battery_energy_high", formattedMultiplierRequired),
 					Collections.emptySet(), Collections.emptySet(), Collections.emptySet());

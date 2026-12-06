@@ -14,7 +14,7 @@ public class FluidTooltipHelper {
 	private static final String STORAGE_TOOLTIP_PREFIX = TranslationHelper.INSTANCE.translItemTooltip("storage");
 
 	// Fabric amounts are droplets (BUCKET = 81000); XP helpers work in millibuckets (NeoForge units).
-	// TODO(port): confirm the droplet to millibucket conversion for experience fluid amounts.
+	// Matches TankContainerHandler.MILLIBUCKET: an XP bottle is experienceToLiquid(8) mB, same as NeoForge 1.21.x.
 	private static final long DROPLETS_PER_MILLIBUCKET = FluidConstants.BUCKET / 1000;
 
 	private FluidTooltipHelper() {

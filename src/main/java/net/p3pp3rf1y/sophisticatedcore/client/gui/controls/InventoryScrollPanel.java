@@ -31,7 +31,7 @@ public class InventoryScrollPanel extends AbstractScrollArea {
 
 	public InventoryScrollPanel(Minecraft client, IInventoryScreen screen, int firstSlotIndex, int numberOfSlots, int slotsInARow, int height, int top,
 			int left) {
-		// TODO(port): client is unused now that NeoForge ScrollPanel is replaced by AbstractScrollArea
+		// client parameter kept for call-site compatibility; the vanilla AbstractScrollArea needs no Minecraft instance
 		super(left, top, slotsInARow * 18 + 6, height, Component.empty(), AbstractScrollArea.defaultSettings(18));
 		this.screen = screen;
 		this.firstSlotIndex = firstSlotIndex;

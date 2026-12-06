@@ -4,7 +4,8 @@
   "package": "net.p3pp3rf1y.sophisticatedcore.mixin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
-    "MixinAllay"
+    "MixinAllay",
+    "MixinResultSlot"
   ],
   "injectors": {
     "defaultRequire": 1

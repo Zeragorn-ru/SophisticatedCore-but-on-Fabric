@@ -14,11 +14,14 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.Level;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.p3pp3rf1y.sophisticatedcore.SophisticatedCore;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.ICraftingContainer;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SlotSuppliedHandler;
+import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerBase;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerType;
+import net.p3pp3rf1y.sophisticatedcore.network.SyncCraftingResultsPayload;
 import net.p3pp3rf1y.sophisticatedcore.util.NBTHelper;
 import net.p3pp3rf1y.sophisticatedcore.util.RecipeHelper;
 import org.jspecify.annotations.Nullable;
@@ -118,10 +121,6 @@ public class CraftingUpgradeContainer extends UpgradeContainerBase<CraftingUpgra
 				if (!remainingStack.isEmpty()) {
 					player.drop(remainingStack, false);
 				}
-
-				if (matchedCraftingRecipes.isEmpty() && player.level().isClientSide()) {
-					lastRecipe = null;
-				}
 			}
 
 			private void logErrorAndDropRemainingItems(int remaininItemsIndex, List<ItemStack> remainingItems) {
@@ -138,24 +137,8 @@ public class CraftingUpgradeContainer extends UpgradeContainerBase<CraftingUpgra
 			@Override
 			public void setChanged() {
 				super.setChanged();
-				if (player.level().isClientSide()) {
-					matchedCraftingResults.clear();
-					if (!getItem().isEmpty()) {
-						matchedCraftingRecipes = RecipeHelper.safeGetRecipesFor(RecipeType.CRAFTING, craftMatrix.asCraftInput(), player.level());
-						int resultIndex = 0;
-						for (RecipeHolder<CraftingRecipe> craftingRecipe : matchedCraftingRecipes) {
-							ItemStack result = craftingRecipe.value().assemble(craftMatrix.asCraftInput());
-							matchedCraftingResults.add(result);
-							if (ItemStack.isSameItemSameComponents(getItem(), result)) {
-								selectedCraftingResultIndex = resultIndex;
-								lastRecipe = craftingRecipe;
-							}
-							resultIndex++;
-						}
-					} else {
-						matchedCraftingRecipes = new ArrayList<>();
-					}
-				}
+				// Server computes and syncs the matched results (client RecipeAccess carries no recipe list in 26.2);
+				// client-side results arrive via SyncCraftingResultsPayload and drive the selection UI.
 			}
 		};
 		slots.add(craftingResultSlot);
@@ -197,12 +180,37 @@ public class CraftingUpgradeContainer extends UpgradeContainerBase<CraftingUpgra
 						for (int i = 1; i < matchedCraftingRecipes.size(); i++) {
 							matchedCraftingResults.add(matchedCraftingRecipes.get(i).value().assemble(craftInput));
 						}
+					} else {
+						matchedCraftingRecipes = new ArrayList<>();
+						matchedCraftingResults.clear();
 					}
 				}
+			} else {
+				matchedCraftingRecipes = new ArrayList<>();
+				matchedCraftingResults.clear();
 			}
 
 			craftingResultSlot.set(itemstack);
+			syncMatchedResultsToClient();
 		}
+	}
+
+	/**
+	 * Server side: pushes the matched crafting results to the client. The client can't compute them itself in 26.2
+	 * as the synced client RecipeAccess doesn't carry the full recipe list.
+	 */
+	private void syncMatchedResultsToClient() {
+		if (player instanceof ServerPlayer serverPlayer && player.containerMenu instanceof StorageContainerMenuBase<?> menu) {
+			ServerPlayNetworking.send(serverPlayer, new SyncCraftingResultsPayload(getUpgradeContainerId(), List.copyOf(matchedCraftingResults)));
+		}
+	}
+
+	/**
+	 * Client side: applies the results synced from the server to drive the result selection UI.
+	 */
+	public void updateClientMatchedResults(List<ItemStack> results) {
+		matchedCraftingResults.clear();
+		matchedCraftingResults.addAll(results);
 	}
 
 	public List<ItemStack> getMatchedCraftingResults() {
@@ -226,12 +234,16 @@ public class CraftingUpgradeContainer extends UpgradeContainerBase<CraftingUpgra
 			return;
 		}
 		selectedCraftingResultIndex = resultIndex;
-		lastRecipe = matchedCraftingRecipes.get(resultIndex);
 		if (player instanceof ServerPlayer serverPlayer) {
+			// matchedCraftingRecipes is server-side only (client has no full recipe list in 26.2)
+			if (resultIndex < matchedCraftingRecipes.size()) {
+				lastRecipe = matchedCraftingRecipes.get(resultIndex);
+			}
 			ItemStack result = matchedCraftingResults.get(resultIndex).copy();
 			craftingResultSlot.set(result);
-			// noinspection DataFlowIssue - lastRecipe can't be null here as there's always a recipe in list for the result
-			craftResult.setRecipeUsed(serverPlayer, lastRecipe);
+			if (lastRecipe != null) {
+				craftResult.setRecipeUsed(serverPlayer, lastRecipe);
+			}
 		} else {
 			sendDataToServer(() -> NBTHelper.putInt(new CompoundTag(), DATA_SELECT_RESULT, resultIndex));
 		}

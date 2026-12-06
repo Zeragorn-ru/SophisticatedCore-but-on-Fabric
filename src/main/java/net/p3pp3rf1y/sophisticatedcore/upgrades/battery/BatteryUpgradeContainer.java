@@ -17,6 +17,7 @@ import net.p3pp3rf1y.sophisticatedcore.common.gui.SlotSuppliedHandler;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerBase;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerType;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.tank.TankUpgradeWrapper;
+import org.jspecify.annotations.Nullable;
 
 import java.util.function.Supplier;
 
@@ -33,14 +34,24 @@ public class BatteryUpgradeContainer extends UpgradeContainerBase<BatteryUpgrade
 			public int getMaxStackSize(ItemStack stack) {
 				return 1;
 			}
-		} /* TODO(port): NeoForge Slot#setBackground(EMPTY_BATTERY_INPUT_SLOT_BACKGROUND) not ported yet */);
+
+			@Override
+			public @Nullable Identifier getNoItemIcon() {
+				return EMPTY_BATTERY_INPUT_SLOT_BACKGROUND;
+			}
+		});
 		slots.add(new BatteryIOSlot(supplyFromWrapper(BatteryUpgradeWrapper::getInventory), TankUpgradeWrapper.OUTPUT_SLOT, -100, -100,
 				TranslationHelper.INSTANCE.translUpgradeSlotTooltip("battery_output")) {
 			@Override
 			public int getMaxStackSize(ItemStack stack) {
 				return 1;
 			}
-		} /* TODO(port): NeoForge Slot#setBackground(EMPTY_BATTERY_OUTPUT_SLOT_BACKGROUND) not ported yet */);
+
+			@Override
+			public @Nullable Identifier getNoItemIcon() {
+				return EMPTY_BATTERY_OUTPUT_SLOT_BACKGROUND;
+			}
+		});
 	}
 
 	@Override

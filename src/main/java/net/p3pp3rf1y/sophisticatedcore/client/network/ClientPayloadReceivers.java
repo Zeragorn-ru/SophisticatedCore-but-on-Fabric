@@ -29,6 +29,7 @@ public final class ClientPayloadReceivers {
 		receive(net.p3pp3rf1y.sophisticatedcore.network.SearchResultPayload.TYPE, ClientPayloadHandlers::onSearchResult);
 		receive(net.p3pp3rf1y.sophisticatedcore.network.SyncSlotRangePayload.TYPE, ClientPayloadHandlers::onSyncSlotRange);
 		receive(net.p3pp3rf1y.sophisticatedcore.network.SyncWindowedModePayload.TYPE, ClientPayloadHandlers::onSyncWindowedMode);
+		receive(net.p3pp3rf1y.sophisticatedcore.network.SyncCraftingResultsPayload.TYPE, ClientPayloadHandlers::onSyncCraftingResults);
 		receive(SyncRecentCraftedResultsPayload.TYPE, ClientPayloadHandlers::onSyncRecentCraftedResults);
 		receive(SyncPlayerSettingsPayload.TYPE, ClientPayloadHandlers::onSyncPlayerSettings);
 		receive(PlayDiscPayload.TYPE, ClientPayloadHandlers::onPlayDisc);

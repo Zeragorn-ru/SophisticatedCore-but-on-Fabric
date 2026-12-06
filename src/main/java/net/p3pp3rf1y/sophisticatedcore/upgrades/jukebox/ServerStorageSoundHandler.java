@@ -1,6 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox;
 
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -35,10 +35,9 @@ public class ServerStorageSoundHandler {
 
 	public static void register() {
 		ServerTickEvents.END_LEVEL_TICK.register(ServerStorageSoundHandler::tick);
-		// TODO(port): Fabric has no per-level unload event in this API version; the reset runs when the server stops.
-		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-			worldStorageSoundInfos.clear();
-			lastWorldCheck.clear();
+		ServerLevelEvents.UNLOAD.register((server, level) -> {
+			worldStorageSoundInfos.remove(level.dimension());
+			lastWorldCheck.remove(level.dimension());
 		});
 	}
 

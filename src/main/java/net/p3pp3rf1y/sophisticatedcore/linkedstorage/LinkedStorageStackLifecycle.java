@@ -1,5 +1,6 @@
 package net.p3pp3rf1y.sophisticatedcore.linkedstorage;
 
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 
@@ -40,5 +41,6 @@ public final class LinkedStorageStackLifecycle {
 		stack.remove(ModCoreDataComponents.LINKED_STORAGE_RENDER_REVISION.get());
 		stack.remove(ModCoreDataComponents.ENDER_LINKER_TARGET.get());
 		stack.remove(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get());
+		stack.remove(DataComponents.MAX_STACK_SIZE); // undo the stack-size 1 applied to pending-craft stacks
 	}
 }
