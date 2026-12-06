@@ -18,6 +18,7 @@ import net.p3pp3rf1y.sophisticatedcore.crafting.EnderLinkerEndpointRecipe;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStackKey;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.EnderLinkerItem;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.blockconverter.RecentCraftedResultStorage;
+import org.jspecify.annotations.Nullable;
 
 public class CommonEventHandler {
 	public void registerHandlers() {
@@ -28,12 +29,15 @@ public class CommonEventHandler {
 	}
 
 	// Replaces NeoForge Item#onItemUseFirst: fires before the block handles the click.
-	private static InteractionResult onUseItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
+	// Fabric BlockEvents.USE_ITEM_ON contract: return null to let vanilla continue. ANY non-null value
+	// (including InteractionResult.PASS) cancels vanilla block use entirely, breaking all right-clicks.
+	private static @Nullable InteractionResult onUseItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
 			BlockHitResult hitResult) {
 		if (stack.getItem() instanceof EnderLinkerItem linkerItem) {
-			return linkerItem.onItemUseFirst(stack, new UseOnContext(player, hand, hitResult));
+			InteractionResult result = linkerItem.onItemUseFirst(stack, new UseOnContext(player, hand, hitResult));
+			return result == InteractionResult.PASS ? null : result;
 		}
-		return InteractionResult.PASS;
+		return null;
 	}
 
 	private static void onPlayerLoggedIn(ServerPlayer serverPlayer) {
