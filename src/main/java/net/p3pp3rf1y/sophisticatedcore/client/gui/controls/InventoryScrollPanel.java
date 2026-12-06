@@ -186,9 +186,16 @@ public class InventoryScrollPanel extends AbstractScrollArea {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClicked) {
-		if (isMouseOver(event.x(), event.y())) {
+		if (!isMouseOver(event.x(), event.y())) {
+			return false;
+		}
+		// Only handle the scrollbar, not clicks on slots.
+		// Check if the click is on the scrollbar area (right edge of the panel).
+		int scrollBarX = getX() + getWidth() - 6;
+		if (event.x() >= scrollBarX) {
 			return super.mouseClicked(event, doubleClicked);
 		}
+		// Clicks on slots should pass through to the parent screen.
 		return false;
 	}
 
