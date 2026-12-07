@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -35,6 +36,7 @@ import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.ContainerScreenAccess;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.GuiSoundHelper;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.TranslationHelper;
 import net.p3pp3rf1y.sophisticatedcore.client.init.ModParticles;
+import net.p3pp3rf1y.sophisticatedcore.client.render.BlockHighlightRenderer;
 import net.p3pp3rf1y.sophisticatedcore.client.render.ItemDisplayPreviewRenderer;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ItemStackKey;
@@ -67,10 +69,8 @@ public class ClientEventHandler {
 		registerPictureInPictureRenderers();
 
 		net.minecraft.client.renderer.item.properties.conditional.ConditionalItemModelProperties.ID_MAPPER.put(SophisticatedCore.getIdentifier("ender_linker_bound"), EnderLinkerBound.MAP_CODEC);
-		// TODO(port): THICK_HIGHLIGHT_PIPELINE registration (was RegisterRenderPipelinesEvent)
-		// TODO(port): StorageSoundHandler.tick (was LevelTickEvent.Post) and onWorldUnload (was LevelEvent.Unload) need Fabric hooks
-		// TODO(port): RecipesReceivedEvent -> RecipeHelper.setRecipes(RecipeMap); no Fabric event for this yet
-		// TODO(port): BlockHighlightRenderer.submit (was SubmitCustomGeometryEvent) needs a Fabric world render hook
+		LevelRenderEvents.COLLECT_SUBMITS.register(context -> BlockHighlightRenderer.submit(context.submitNodeCollector(), context.poseStack(),
+				Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false), context.levelState().cameraRenderState.pos));
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ItemStackKey.clearCache());
 		ItemTooltipCallback.EVENT.register(ClientEventHandler::onItemTooltip);

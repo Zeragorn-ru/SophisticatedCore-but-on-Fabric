@@ -1,5 +1,7 @@
 package net.p3pp3rf1y.sophisticatedcore.client.render;
 
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -156,7 +158,7 @@ public abstract class ClientStorageContentsTooltipBase implements ClientTooltipC
 	private void addMultiplierTooltip(IStorageWrapper wrapper) {
 		double multiplier = wrapper.getInventoryHandler().getStackSizeMultiplier();
 		if (multiplier > 1) {
-			DecimalFormat df = new DecimalFormat("0.###");
+			DecimalFormat df = new DecimalFormat("0.###", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.ROOT));
 
 			tooltipLines.add(Component.translatable(TranslationHelper.INSTANCE.translItemTooltip(STORAGE_ITEM) + ".stack_multiplier",
 					Component.literal(df.format(multiplier)).withStyle(ChatFormatting.WHITE)).withStyle(ChatFormatting.GREEN));
@@ -176,8 +178,15 @@ public abstract class ClientStorageContentsTooltipBase implements ClientTooltipC
 	}
 
 	private void addFluidTooltip(IStorageWrapper wrapper) {
-		// TODO(port): fluid tooltip needs the fluid handler ported to Fabric Storage<FluidVariant> (NeoForge FluidResource/ResourceHandler used before)
 		wrapper.getFluidHandler().ifPresent(fluidHandler -> {
+			for (int tank = 0; tank < fluidHandler.getSlotCount(); tank++) {
+				FluidVariant resource = fluidHandler.getSlot(tank).getResource();
+				if (resource.isBlank()) {
+					tooltipLines.add(Component.translatable(getEmptyFluidTooltipTranslation()).withStyle(ChatFormatting.BLUE));
+				} else {
+					tooltipLines.add(FluidTooltipHelper.getFluidTooltip(new ResourceAmount<>(resource, fluidHandler.getSlot(tank).getAmount())));
+				}
+			}
 		});
 	}
 

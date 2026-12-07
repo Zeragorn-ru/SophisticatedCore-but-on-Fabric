@@ -1,6 +1,7 @@
 package net.p3pp3rf1y.sophisticatedcore.upgrades.magnet;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -14,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
@@ -49,8 +50,7 @@ public class MagnetUpgradeWrapper extends UpgradeWrapperBase<MagnetUpgradeWrappe
 
 	public static void register() {
 		ServerTickEvents.START_LEVEL_TICK.register(MagnetUpgradeWrapper::globalPostTick);
-		// TODO(port): Fabric has no per-level unload event in this API version; the reset runs when the server stops.
-		ServerLifecycleEvents.SERVER_STOPPED.register(server -> onWorldUnload());
+		ServerLevelEvents.UNLOAD.register((server, level) -> onWorldUnload());
 	}
 
 	public static void globalPostTick(ServerLevel level) {
@@ -226,8 +226,10 @@ public class MagnetUpgradeWrapper extends UpgradeWrapperBase<MagnetUpgradeWrappe
 			return true;
 		}
 
-		// TODO(port): NeoForge Entity.getPersistentData has no Fabric equivalent; the prevent-remote-movement tags are never seen.
-		CompoundTag data = new CompoundTag();
+		// Equivalent of NeoForge Entity.getPersistentData: vanilla 26.2 stores mod data in the CUSTOM_DATA component.
+		CompoundTag data = pickedUpEntity.get(DataComponents.CUSTOM_DATA) != null
+				? pickedUpEntity.get(DataComponents.CUSTOM_DATA).copyTag()
+				: new CompoundTag();
 		return entity instanceof Player
 				? data.contains(PREVENT_REMOTE_MOVEMENT)
 				: data.contains(PREVENT_REMOTE_MOVEMENT) && !data.contains(ALLOW_MACHINE_MOVEMENT);

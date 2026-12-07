@@ -13,6 +13,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.world.level.Level;
@@ -57,8 +58,9 @@ public class StorageSoundHandler {
 
 	public static void register() {
 		ClientTickEvents.END_LEVEL_TICK.register(StorageSoundHandler::tick);
-		// TODO(port): Fabric has no per-level unload event in this API version; state is cleared on disconnect instead.
+		// Level unload happens on disconnect and dimension change alike; sounds are per-level so both clear the state.
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> onWorldUnload());
+		ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> onWorldUnload());
 	}
 
 	public static void tick(Level level) {

@@ -13,6 +13,7 @@ import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerType;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.EntityMatch;
 import net.p3pp3rf1y.sophisticatedcore.util.InventoryHelper;
 import net.p3pp3rf1y.sophisticatedcore.util.NBTHelper;
+import org.jspecify.annotations.Nullable;
 
 public class AlchemyUpgradeContainer extends UpgradeContainerBase<AlchemyUpgradeWrapper, AlchemyUpgradeContainer> {
 	public static final Identifier EMPTY_POTION_SLOT_BACKGROUND = SophisticatedCore.getIdentifier("container/slot/potion");
@@ -31,7 +32,12 @@ public class AlchemyUpgradeContainer extends UpgradeContainerBase<AlchemyUpgrade
 					public boolean mayPlace(ItemStack stack) {
 						return stack.isEmpty() || getResourceHandler().isValid(slot, ItemVariant.of(stack));
 					}
-				} /* TODO(port): NeoForge Slot#setBackground(EMPTY_POTION_SLOT_BACKGROUND) not ported yet */));
+
+					@Override
+					public @Nullable Identifier getNoItemIcon() {
+						return EMPTY_POTION_SLOT_BACKGROUND;
+					}
+				}));
 	}
 
 	@Override

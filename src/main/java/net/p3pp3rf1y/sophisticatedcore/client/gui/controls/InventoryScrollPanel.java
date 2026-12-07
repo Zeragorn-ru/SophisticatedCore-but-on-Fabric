@@ -31,7 +31,7 @@ public class InventoryScrollPanel extends AbstractScrollArea {
 
 	public InventoryScrollPanel(Minecraft client, IInventoryScreen screen, int firstSlotIndex, int numberOfSlots, int slotsInARow, int height, int top,
 			int left) {
-		// TODO(port): client is unused now that NeoForge ScrollPanel is replaced by AbstractScrollArea
+		// client parameter kept for call-site compatibility; the vanilla AbstractScrollArea needs no Minecraft instance
 		super(left, top, slotsInARow * 18 + 6, height, Component.empty(), AbstractScrollArea.defaultSettings(18));
 		this.screen = screen;
 		this.firstSlotIndex = firstSlotIndex;
@@ -84,7 +84,7 @@ public class InventoryScrollPanel extends AbstractScrollArea {
 	 */
 	public int[] getViewWindow() {
 		int visibleSlots = getVisibleRows() * slotsInARow;
-		int first = firstSlotIndex + (int) (scrollAmount() / ROW_HEIGHT) * slotsInARow;
+		int first = firstSlotIndex + getPage() * visibleSlots;
 		return new int[] {Math.max(firstSlotIndex, first - visibleSlots), Math.min(firstSlotIndex + numberOfSlots, first + 2 * visibleSlots)};
 	}
 
@@ -168,17 +168,13 @@ public class InventoryScrollPanel extends AbstractScrollArea {
 			return false;
 		}
 
-		if (Minecraft.getInstance().hasShiftDown()) {
-			double delta = scrollY != 0 ? scrollY : scrollX;
-			if (delta != 0) {
-				setPage(getPage() - (int) Math.signum(delta) * PAGES_PER_SHIFT_SCROLL);
-				return true;
-			}
+		double delta = scrollY != 0 ? scrollY : scrollX;
+		if (delta == 0) {
+			return false;
 		}
-
-		boolean ret = super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-		updateSlotsPosition();
-		return ret;
+		int pages = Minecraft.getInstance().hasShiftDown() ? PAGES_PER_SHIFT_SCROLL : 1;
+		setPage(getPage() - (int) Math.signum(delta) * pages);
+		return true;
 	}
 
 	@Override
@@ -190,9 +186,16 @@ public class InventoryScrollPanel extends AbstractScrollArea {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClicked) {
-		if (isMouseOver(event.x(), event.y())) {
+		if (!isMouseOver(event.x(), event.y())) {
+			return false;
+		}
+		// Only handle the scrollbar, not clicks on slots.
+		// Check if the click is on the scrollbar area (right edge of the panel).
+		int scrollBarX = getX() + getWidth() - 6;
+		if (event.x() >= scrollBarX) {
 			return super.mouseClicked(event, doubleClicked);
 		}
+		// Clicks on slots should pass through to the parent screen.
 		return false;
 	}
 

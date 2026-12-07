@@ -69,7 +69,9 @@ public class TankUpgradeItem extends UpgradeItemBase<TankUpgradeWrapper> {
 				/ (upgradeInSlot instanceof StackUpgradeItem stackUpgrade ? stackUpgrade.getStackSizeMultiplier() : 1));
 		double multiplierRequired = (double) TankUpgradeWrapper.getContents(upgradeStack).amount() / capacityAfter;
 		if (multiplierRequired > 1) {
-			DecimalFormat multiplierFormat = new DecimalFormat("0.#");
+			// Locale.ROOT so the formatted multiplier is deterministic ("1.1") regardless of the runtime locale
+			DecimalFormat multiplierFormat = (DecimalFormat) DecimalFormat.getNumberInstance(java.util.Locale.ROOT);
+			multiplierFormat.applyPattern("0.#");
 			String formattedMultiplierRequired = multiplierFormat.format(Math.ceil(10 * multiplierRequired) / 10);
 			return UpgradeSlotChangeResult.fail(TranslationHelper.INSTANCE.translError("add.tank_capacity_high", formattedMultiplierRequired),
 					Collections.emptySet(), Collections.emptySet(), Collections.emptySet());

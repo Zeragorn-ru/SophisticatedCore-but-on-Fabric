@@ -30,6 +30,7 @@ public class ModPayloads {
 		clientbound(SyncSlotRangePayload.TYPE, SyncSlotRangePayload.STREAM_CODEC);
 		clientbound(SyncWindowedModePayload.TYPE, SyncWindowedModePayload.STREAM_CODEC);
 		clientbound(SyncSlotStackPayload.TYPE, SyncSlotStackPayload.STREAM_CODEC);
+		clientbound(SyncCraftingResultsPayload.TYPE, SyncCraftingResultsPayload.STREAM_CODEC);
 		clientbound(SyncRecentCraftedResultsPayload.TYPE, SyncRecentCraftedResultsPayload.STREAM_CODEC);
 		clientbound(SyncPlayerSettingsPayload.TYPE, SyncPlayerSettingsPayload.STREAM_CODEC);
 		clientbound(PlayDiscPayload.TYPE, PlayDiscPayload.STREAM_CODEC);

@@ -6,6 +6,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
+
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.ResourceAmount;
@@ -31,10 +33,18 @@ public class TankUpgradeContainer extends UpgradeContainerBase<TankUpgradeWrappe
 
 	public static List<Slot> createContainerSlots(Supplier<? extends TankUpgradeWrapper.TankComponentItemHandler> inventory) {
 		return List.of(
-				new TankIOSlot(inventory, TankUpgradeWrapper.INPUT_SLOT, -100, -100, TranslationHelper.INSTANCE.translUpgradeSlotTooltip("tank_input"))
-						/* TODO(port): NeoForge Slot#setBackground(EMPTY_TANK_INPUT_SLOT_BACKGROUND) not ported yet */,
-				new TankIOSlot(inventory, TankUpgradeWrapper.OUTPUT_SLOT, -100, -100, TranslationHelper.INSTANCE.translUpgradeSlotTooltip("tank_output"))
-						/* TODO(port): NeoForge Slot#setBackground(EMPTY_TANK_OUTPUT_SLOT_BACKGROUND) not ported yet */,
+				new TankIOSlot(inventory, TankUpgradeWrapper.INPUT_SLOT, -100, -100, TranslationHelper.INSTANCE.translUpgradeSlotTooltip("tank_input")) {
+					@Override
+					public @Nullable Identifier getNoItemIcon() {
+						return EMPTY_TANK_INPUT_SLOT_BACKGROUND;
+					}
+				},
+				new TankIOSlot(inventory, TankUpgradeWrapper.OUTPUT_SLOT, -100, -100, TranslationHelper.INSTANCE.translUpgradeSlotTooltip("tank_output")) {
+					@Override
+					public @Nullable Identifier getNoItemIcon() {
+						return EMPTY_TANK_OUTPUT_SLOT_BACKGROUND;
+					}
+				},
 				new TakeOnlySlot(inventory, TankUpgradeWrapper.INPUT_RESULT_SLOT, -100, -100),
 				new TakeOnlySlot(inventory, TankUpgradeWrapper.OUTPUT_RESULT_SLOT, -100, -100));
 	}

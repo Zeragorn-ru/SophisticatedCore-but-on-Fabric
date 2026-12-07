@@ -114,7 +114,7 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements S
 		WorldHelper.notifyBlockUpdate(this);
 	}
 
-	// TODO(port): NeoForge onLoad() hook; vanilla reaches this through setLevel once the block entity is in a level.
+	// Fabric equivalent of NeoForge's onLoad(): vanilla reaches this via setLevel once the block entity is in a level.
 	@Override
 	public void setLevel(Level newLevel) {
 		super.setLevel(newLevel);
@@ -1451,7 +1451,7 @@ public abstract class ControllerBlockEntityBase extends BlockEntity implements S
 		return false;
 	}
 
-	// TODO(port): NeoForge onChunkUnloaded() hook; wire to ServerChunkEvents.CHUNK_UNLOAD (or equivalent) at mod init.
+	// Fabric equivalent of NeoForge's onChunkUnloaded(): wired to ServerChunkEvents.CHUNK_UNLOAD at mod init.
 	public void onChunkUnloaded() {
 		runtimeUnloaded = true;
 		releaseRuntimeListeners();

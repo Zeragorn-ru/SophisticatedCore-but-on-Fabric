@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -64,6 +65,8 @@ public class EnderLinkerEndpointRecipe extends CustomRecipe {
 			ItemStack result = inputs.plan().returnsLinker() ? inputs.linker().copyWithCount(1) : inputs.endpoint().copyWithCount(1);
 			LinkedStorageStackLifecycle.clear(result);
 			result.set(ModCoreDataComponents.ENDER_LINK_PENDING_CRAFT.get(), new EnderLinkPendingCraftData(inputs.plan(), null));
+			// vanilla 26.2 has no per-item getMaxStackSize(ItemStack) hook; pending-craft stacks are stack-size 1 via the component
+			result.set(DataComponents.MAX_STACK_SIZE, 1);
 			return result;
 		}).orElse(ItemStack.EMPTY);
 	}

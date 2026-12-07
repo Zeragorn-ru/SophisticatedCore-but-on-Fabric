@@ -117,7 +117,8 @@ public class TankInventoryControl extends UpgradeInventoryControlBase {
 		FluidState fluidState = fluid.defaultFluidState();
 		FluidModel fluidModel = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(fluidState);
 		TextureAtlasSprite still = fluidModel.stillMaterial().sprite();
-		// TODO(port): tint - NeoForge FluidTintSource.colorAsStack(FluidStack) has no Fabric equivalent; using the block-state tint.
+		// Tint from the fluid model's tint source (Fabric mixins register custom fluid models there). Biome-dependent
+		// tints (water) resolve to -1 without world context, same as NeoForge's FluidTintSource.colorAsStack in UI.
 		int color = fluidModel.tintSource() != null ? fluidModel.tintSource().color(fluidState.createLegacyBlock()) : -1;
 		int fluidY = FluidVariantAttributes.isLighterThanAir(contents.resource()) ? y : y + height - displayLevel;
 		GuiHelper.renderTiledSprite(guiGraphics, still, color, x, fluidY, displayLevel);

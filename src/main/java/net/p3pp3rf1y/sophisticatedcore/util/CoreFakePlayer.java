@@ -26,7 +26,7 @@ public class CoreFakePlayer extends FakePlayer {
 		return fakePlayers.computeIfAbsent(level, CoreFakePlayer::new);
 	}
 
-	// TODO(port): wire to ServerWorldEvents.UNLOAD (level unload) at mod init, replacing NeoForge's LevelEvent.Unload listener.
+	// Called from ServerLevelEvents.UNLOAD at mod init (replaces NeoForge's LevelEvent.Unload listener).
 	public static void onDimensionUnload(ServerLevel level) {
 		fakePlayers.remove(level);
 	}

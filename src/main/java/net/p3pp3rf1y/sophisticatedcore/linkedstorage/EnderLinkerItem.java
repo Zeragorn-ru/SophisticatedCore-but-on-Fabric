@@ -45,7 +45,10 @@ public class EnderLinkerItem extends ItemBase {
 		super(new Item.Properties().setId(ResourceKey.create(Registries.ITEM, SophisticatedCore.getIdentifier("ender_linker"))).stacksTo(64));
 	}
 
-	// TODO(port): Item#getMaxStackSize(ItemStack) no longer exists; stack size must be driven by DataComponents.MAX_STACK_SIZE on the stack
+	/**
+	 * Item#getMaxStackSize(ItemStack) is gone in 26.2; stack size is driven by DataComponents.MAX_STACK_SIZE on the
+	 * stack (see {@link LinkedStorageStackLifecycle}). Kept for internal use.
+	 */
 	public int getMaxStackSize(ItemStack stack) {
 		EnderLinkerStackState state = LinkedStorageStackLifecycle.classifyLinker(stack);
 		return state == EnderLinkerStackState.UNLINKED || state == EnderLinkerStackState.TARGET ? 64 : 1;
@@ -64,7 +67,7 @@ public class EnderLinkerItem extends ItemBase {
 		}).isPresent();
 	}
 
-	// TODO(port): NeoForge Item#onItemUseFirst hook; wire via Fabric UseBlockCallback
+	// NeoForge Item#onItemUseFirst replacement: invoked from CommonEventHandler via Fabric BlockEvents.USE_ITEM_ON (HEAD of useItemOn).
 	public InteractionResult onItemUseFirst(ItemStack linker, UseOnContext context) {
 		Player player = context.getPlayer();
 		if (player == null) {

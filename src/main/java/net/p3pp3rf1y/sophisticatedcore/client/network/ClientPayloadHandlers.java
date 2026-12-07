@@ -43,6 +43,7 @@ import net.p3pp3rf1y.sophisticatedcore.settings.main.MainSettingsCategoryData;
 import net.p3pp3rf1y.sophisticatedcore.settings.main.PlayerMainSettingsSavedData;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.blockconverter.IRecentCraftedResultsRefresh;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.blockconverter.RecentCraftedResultStorage;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.crafting.CraftingUpgradeContainer;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox.PlayDiscPayload;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox.StopDiscPlaybackPayload;
 
@@ -86,6 +87,17 @@ public final class ClientPayloadHandlers {
 		StorageContainerMenuBase.receiveClientWindowedMode(payload.windowId(), payload.windowed());
 		if (context.player().containerMenu instanceof StorageContainerMenuBase<?> menu && menu.containerId == payload.windowId()) {
 			menu.setClientWindowed(payload.windowed());
+		}
+	}
+
+	static void onSyncCraftingResults(net.p3pp3rf1y.sophisticatedcore.network.SyncCraftingResultsPayload payload, ClientPlayNetworking.Context context) {
+		if (context.player().containerMenu instanceof StorageContainerMenuBase<?> menu) {
+			menu.getUpgradeContainers().values().stream()
+					.filter(container -> container.getUpgradeContainerId() == payload.upgradeContainerId())
+					.filter(CraftingUpgradeContainer.class::isInstance)
+					.map(CraftingUpgradeContainer.class::cast)
+					.findFirst()
+					.ifPresent(container -> container.updateClientMatchedResults(payload.results()));
 		}
 	}
 
