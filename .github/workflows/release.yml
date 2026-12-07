@@ -2,7 +2,7 @@ name: Release
 
 on:
   push:
-    branches: [26.2]
+    branches: ['26.2']
 
 permissions:
   contents: write
@@ -51,6 +51,7 @@ jobs:
         with:
           tag_name: v26.2-${{ steps.index.outputs.index }}
           files: release-assets/*
+          fail_on_unmatched_files: true
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
