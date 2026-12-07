@@ -1,0 +1,56 @@
+name: Release
+
+on:
+  push:
+    branches: [26.2]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-26.2-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: zulu
+
+      - name: Determine release index
+        id: index
+        run: |
+          INDEX=$(bash .github/scripts/next-release-index.sh)
+          echo "index=$INDEX" >> "$GITHUB_OUTPUT"
+
+      - name: Determine mod version
+        id: version
+        run: |
+          MC_VERSION=$(sed -n 's/^minecraft_version=//p' gradle.properties | head -1)
+          MOD_VERSION=$(sed -n 's/^mod_version=//p' gradle.properties | head -1)
+          echo "value=${MC_VERSION}-${MOD_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build normal jar
+        run: ./gradlew build
+
+      - name: Build debug jar
+        run: ./gradlew -PdebugBuild=true build
+
+      - name: Stage release assets
+        run: bash .github/scripts/stage-release-assets.sh build/libs release-assets sophisticatedcore sophisticated-core "${{ steps.version.outputs.value }}" "${{ steps.index.outputs.index }}"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v26.2-${{ steps.index.outputs.index }}
+          files: release-assets/*
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

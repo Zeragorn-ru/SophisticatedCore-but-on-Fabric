@@ -52,6 +52,10 @@ repositories {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
+java {
+    withSourcesJar()
+}
+
 sourceSets.main.resources {
     srcDir 'src/generated/resources'
 }
